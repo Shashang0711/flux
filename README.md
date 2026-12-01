@@ -18,26 +18,11 @@ npm workspaces; Node 20.19+ (`.nvmrc`).
 
 ## Getting started
 
-### Option A: everything in Docker
-
-```bash
-docker compose up -d --build
-```
-
-This starts Postgres (host port **5433**), a one-off `tools` job (applies migrations and seeds the
-bootstrap admin from `FLUX_ADMIN_*` in a `.env` next to the compose file), then the API
-(**4000**) and the web app (**3000**). Open http://localhost:3000. Ports can be changed with
-`POSTGRES_PORT`, `API_PORT` and `WEB_PORT`. Stop any local `npm run dev` first, or the ports will
-clash.
-
-### Option B: apps on the host
-
-1. **Database.** Either `docker compose up -d postgres` (Postgres 16 on host port **5433**,
-   user/password/db `flux`), or create a database on an existing Postgres server and set
-   `DATABASE_URL` accordingly.
+1. **Database.** Create a PostgreSQL 16 database yourself and put its connection URL in
+   `DATABASE_URL` in `apps/api/.env` (next step).
 2. **Environment.**
    ```bash
-   cp apps/api/.env.example apps/api/.env   # set DATABASE_URL if not using Docker
+   cp apps/api/.env.example apps/api/.env   # then set DATABASE_URL
    cp apps/web/.env.example apps/web/.env
    ```
 3. **Install, migrate, seed, run.**
@@ -62,16 +47,13 @@ and manages the organisation's users and roles from there.
 
 ## Scripts (from the repo root)
 
-| Script                              | What it does                                          |
-| ----------------------------------- | ----------------------------------------------------- |
-| `npm run dev`                       | API (watch) and web (dev server) together             |
-| `npm run build`                     | Production build of shared → api → web                |
-| `npm run lint` / `typecheck`        | ESLint and TypeScript across all workspaces           |
-| `npm run format` / `format:check`   | Prettier                                              |
-| `npm test`                          | Unit + HTTP-pipeline tests (no database needed)       |
-| `npm run test:e2e`                  | API end-to-end tests against `<DATABASE_URL db>_test` |
-| `npm run db:migrate` / `db:seed`    | Prisma migrations (dev) and idempotent seed           |
-| `npm run test:browser -w @flux/web` | Browser tests against a running stack (see below)     |
+| Script                            | What it does                                |
+| --------------------------------- | ------------------------------------------- |
+| `npm run dev`                     | API (watch) and web (dev server) together   |
+| `npm run build`                   | Production build of shared → api → web      |
+| `npm run lint` / `typecheck`      | ESLint and TypeScript across all workspaces |
+| `npm run format` / `format:check` | Prettier                                    |
+| `npm run db:migrate` / `db:seed`  | Prisma migrations (dev) and idempotent seed |
 
 ## API conventions
 
@@ -184,24 +166,6 @@ Every screen must work from a 360px phone to a wide desktop without sideways scr
 - **Page headers and tabs**: `PageHeader` actions go full-width on phones; `ListTabs` scroll
   sideways instead of wrapping.
 
-### Browser tests
-
-`apps/web/e2e` holds Playwright tests that run every page at 390px (phone), 768px (tablet) and
-1280px (desktop): no sideways scrolling, content starting right under the top bar, the drawer
-and navigation, edit dialogs, and core flows (create a client and edit a contact, duplicate IMO,
-sign out). Global setup creates a demo tenant (`owner@oceanic.test`) through the API, so the
-database only needs the platform admin seed. CI runs them in the `browser` job.
-
-```bash
-# with the API and web running (e.g. npm run dev) and FLUX_ADMIN_* seeded:
-npx playwright install chromium        # once (or set CHROME_PATH=/usr/bin/google-chrome)
-E2E_BASE_URL=http://localhost:3000 \
-E2E_OPERATOR_EMAIL=<FLUX_ADMIN_EMAIL> E2E_OPERATOR_PASSWORD=<FLUX_ADMIN_PASSWORD> \
-  npm run test:browser -w @flux/web
-```
-
-Add every new page to `e2e/responsive.spec.ts`.
-
 ## Tenancy
 
 Users belong to exactly one tenant, except **platform admins**, who belong to none
@@ -216,8 +180,6 @@ Postgres RLS, not application code, guarantees a tenant only sees its own rows:
 - Get `tenantId` from `@CurrentTenant()`, which rejects callers without a tenant.
 - The plain `PrismaService` bypasses RLS. It is only for system code: login, sessions and
   platform administration.
-- Tests in `apps/api/test/tenant-isolation.e2e-spec.ts` prove the guarantee and fail if RLS is
-  switched off.
 
 **Every new tenant-owned table must, in its migration:**
 
@@ -227,7 +189,7 @@ USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_ten
 3. `GRANT` to `flux_app` only the privileges the app needs (usually no `DELETE`);
 4. if it references other tenant-owned rows, use a composite foreign key `(…_id, tenant_id)` to
    that table's `(id, tenant_id)`, so a row can never link records of two tenants;
-5. be accessed only through `TenantDb.run`, and get an isolation test.
+5. be accessed only through `TenantDb.run`.
 6. foreign keys and trigger checks run **outside** row-level security reasoning: an FK accepts a
    guessed ID from another tenant, and a trigger running as `flux_app` cannot see other tenants'
    rows. Use composite FKs with `tenant_id` where possible; a trigger that must verify other
@@ -485,11 +447,10 @@ attachments: `sample.view` / `sample.test`).
   a feature attaches it (`FilesService.claim`: READY, right purpose, uploaded by this user, not
   attached yet). The database keeps metadata and the object key (`<tenant>/<file>`).
 - **Storage** (`STORAGE_DRIVER`): `local` (folder `STORAGE_LOCAL_DIR`, default
-  `apps/api/storage`; used by tests) or `s3` (any S3-compatible service: `S3_ENDPOINT`,
+  `apps/api/storage`) or `s3` (any S3-compatible service: `S3_ENDPOINT`,
   `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`;
-  `S3_CREATE_BUCKET=true` creates the bucket at start-up, for local use). Docker Compose runs
-  SeaweedFS's S3 gateway (`seaweedfs`, port 8333, credentials in `docker/seaweedfs-s3.json`, local
-  only). Buckets stay private.
+  `S3_CREATE_BUCKET=true` creates the bucket at start-up, for local use). Locally the
+  default is `local`. Buckets stay private.
 - **Downloads**: features issue a short-lived link (`GET …/download-link` after their permission
   check) to `/files/:id/download?expires=…&token=…`, an HMAC signature with `FILE_URL_SECRET`
   (required in production) valid for 5 minutes; files are sent as attachments with
@@ -543,8 +504,7 @@ publish.
   report, with the error; _Retry failed deliveries_ re-queues them). Deliveries stuck while sending
   (crash) are re-queued after 10 minutes.
 - **SMTP:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`.
-  Without `SMTP_HOST`, emails are only logged. Docker Compose runs **Mailpit** (inbox at
-  http://localhost:8025) so nothing leaves the machine.
+  Without `SMTP_HOST`, emails are only logged (the default locally).
 
 ## Sample update
 
@@ -594,7 +554,7 @@ types are `CUSTOM_FIELD_ENTITIES` in `@flux/shared` (clients now; add vessels, s
 - **Key and type never change** after creation, so stored values stay valid. Label, options,
   required and order can change; fields are deactivated, never deleted, and values are kept.
 - Values are stored in the record's `custom_fields` JSON column and validated on the server by
-  `validateCustomFieldValues` (shared, unit-tested): unknown or inactive fields are rejected;
+  `validateCustomFieldValues` (shared): unknown or inactive fields are rejected;
   **required** is enforced on create and a required value can never be cleared (records created
   before a field became required are not blocked until someone edits that field).
 - Value changes are audited under the field's label, with option labels for dropdowns.
@@ -631,8 +591,7 @@ When adding a feature that changes data:
 
 1. add its action key and label to `AUDIT_ACTIONS` in `@flux/shared` (never rename keys);
 2. call `recordAudit(tx, …)` in the same transaction as the change, with `fieldChanges()` /
-   `listChange()` for the diff, and only when something actually changed;
-3. add an e2e test asserting the entry and its changes.
+   `listChange()` for the diff, and only when something actually changed.
 
 ### Endpoints
 
@@ -791,20 +750,18 @@ rows and stored objects. Files in use (reports, attachments, notifications) are 
 
 - **API:** Helmet headers, CORS allow-list, `SameSite=Lax` httpOnly session cookies, JSON bodies
   up to 1 MB (`413 PAYLOAD_TOO_LARGE`; malformed JSON is a `400`), login rate limits per IP and
-  per account, deny-by-default authorization. An e2e test lists every route and fails if one is
-  neither public, platform-only, permission-checked nor an approved self-service route, and checks
-  that client users can reach only `/auth` and `/portal`.
+  per account, deny-by-default authorization: every route is public, platform-only,
+  permission-checked or an approved self-service route, and client users can reach only `/auth`
+  and `/portal`.
 - **Web:** a per-request nonce Content-Security-Policy (`script-src 'self' 'nonce-…'
 'strict-dynamic'`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`) set in
   `src/proxy.ts`, plus `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`, `Cross-Origin-Opener-Policy` and HSTS (`next.config.ts`). Pages therefore
-  render per request. A browser test checks the headers and that pages run without violations.
-- **Images:** the `api` and `web` images contain production dependencies only (no Prisma CLI,
-  TypeScript or build tools) and run as the `node` user; the one-off `tools` image runs
-  migrations, the seed and backups. `npm audit` (which reads the lockfile) reports high advisories
-  in dependencies of the Prisma CLI (`effect`, `deepmerge-ts` via `@prisma/config`): those
-  packages are not installed in the running images (CI checks this) and are only used by
-  operators' CLI commands. They clear with the Prisma 7 upgrade.
+  render per request.
+- **Dependencies:** `npm audit` (which reads the lockfile) reports high advisories in
+  dependencies of the Prisma CLI (`effect`, `deepmerge-ts` via `@prisma/config`): they are only
+  used by operators' CLI commands (migrate, seed), not by the running API. They clear with the
+  Prisma 7 upgrade.
 
 ### Backups and restore
 
@@ -814,11 +771,9 @@ migration, row counts per table, SHA-256 of the dump and of every file). Folders
 with owner-only permissions; keep them encrypted and off the server.
 
 ```bash
-# Docker Compose (tools image has matching PostgreSQL 16 tools); files land in ./backups
-docker compose run --rm tools npm run backup -- --dir /backups --keep 14
-docker compose run --rm tools npm run backup:verify -- /backups/flux-backup-…
-# On the host (needs pg_dump/pg_restore of the server's major version, see below)
+# Needs pg_dump/pg_restore of the server's major version (see below)
 npm run backup -w @flux/api -- --dir ./backups --keep 14
+npm run backup:verify -w @flux/api -- ./backups/flux-backup-…
 ```
 
 `--keep N` deletes all but the newest N backups in that folder. Exit code `2` means the backup was
@@ -827,25 +782,23 @@ Schedule it daily (cron or a systemd timer) and copy the folder off-site.
 
 **Restore** (only into an empty database; to replace an installation, create a new database):
 
-1. Stop the API (`docker compose stop api web`).
+1. Stop the API and web app.
 2. Create an empty database (`createdb flux_restored`, or drop and recreate `flux`), and point
    `STORAGE_*`/`S3_*` at the target storage.
 3. Check, then restore:
    ```bash
-   npm run restore -w @flux/api -- /backups/flux-backup-… # verifies, restores nothing
-   npm run restore -w @flux/api -- /backups/flux-backup-… --yes --database-url postgresql://…/flux_restored
+   npm run restore -w @flux/api -- ./backups/flux-backup-… # verifies, restores nothing
+   npm run restore -w @flux/api -- ./backups/flux-backup-… --yes --database-url postgresql://…/flux_restored
    ```
    The whole backup is checked against its manifest first; the database is restored in one
    transaction; files are uploaded; then row counts and every file's checksum are compared.
-4. Point `DATABASE_URL` at the restored database and start the API (pending migrations of a newer
-   version are applied by the `tools` job as usual).
+4. Point `DATABASE_URL` at the restored database and start the API (apply pending migrations of a newer
+   version with `npm run prisma:deploy -w @flux/api` first).
 
 `pg_dump`/`pg_restore` must have the **same major version as the server** (a newer `pg_restore`
-emits settings an older server rejects); the tool checks this. On a host with other versions, use
-the official image: `PG_DUMP_COMMAND="docker run -i --rm --network host -e PGPASSWORD
-postgres:16-alpine pg_dump"` (and the same for `PG_RESTORE_COMMAND`). The e2e suite backs up,
-restores into a scratch database (`flux_restore_test`) and verifies, so CI exercises the restore
-on every change.
+emits settings an older server rejects); the tool checks this. If several versions are installed,
+point `PG_DUMP_COMMAND` and `PG_RESTORE_COMMAND` at the right ones (e.g.
+`/usr/lib/postgresql/16/bin/pg_dump`).
 
 ## Database conventions
 

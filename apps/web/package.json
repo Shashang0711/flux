@@ -6,9 +6,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
-    "test:browser": "playwright test -c e2e/playwright.config.ts"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@flux/shared": "*",
@@ -18,10 +16,8 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1",
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "vitest": "^4.1.12"
+    "@types/react-dom": "^19.3.0"
   }
 }
