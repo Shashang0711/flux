@@ -14,10 +14,10 @@ export default async function RegistrationQueuePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('receiving.view');
+  const { session, allowed } = await sessionWithPermission('registration-queue.view');
   if (!allowed) return <Forbidden />;
-  const canReceive = session.access.permissions.includes('receiving.receive');
-  const canRegister = session.access.permissions.includes('sample.register');
+  const canReceive = session.access.permissions.includes('receiving.edit');
+  const canRegister = session.access.permissions.includes('batches.create');
   const params = readParams(await searchParams, [
     'link',
     'q',

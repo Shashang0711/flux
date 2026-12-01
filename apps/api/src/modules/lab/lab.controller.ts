@@ -40,7 +40,13 @@ import {
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
-import { CurrentTenant, CurrentUser, RequireModule, RequirePermission } from '../auth/decorators';
+import {
+  CurrentTenant,
+  CurrentUser,
+  RequireModule,
+  RequireAnyPermission,
+  RequirePermission,
+} from '../auth/decorators';
 import { CatalogueService } from './catalogue.service';
 import { KitsService } from './kits.service';
 import { StarterService } from './starter.service';
@@ -56,7 +62,7 @@ type Out<T extends z.ZodType> = z.output<T>;
  */
 @Controller('lab')
 @RequireModule('lab-setup')
-@RequirePermission('lab-setup.view')
+@RequireAnyPermission('service-types.view', 'kits.view', 'bottle-types.view')
 export class LabController {
   constructor(
     private readonly catalogue: CatalogueService,
@@ -75,7 +81,7 @@ export class LabController {
   }
 
   @Post('categories')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.create')
   createCategory(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -85,7 +91,7 @@ export class LabController {
   }
 
   @Patch('categories/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.edit')
   updateCategory(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -111,7 +117,7 @@ export class LabController {
   }
 
   @Post('service-types')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.create')
   createServiceType(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -121,7 +127,7 @@ export class LabController {
   }
 
   @Patch('service-types/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.edit')
   updateServiceType(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -132,7 +138,7 @@ export class LabController {
   }
 
   @Post('service-types/:id/fields')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.edit')
   addField(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -143,7 +149,7 @@ export class LabController {
   }
 
   @Patch('registration-fields/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.edit')
   updateField(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -164,7 +170,7 @@ export class LabController {
   }
 
   @Post('service-types/:id/parameters')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.edit')
   addParameter(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -175,7 +181,7 @@ export class LabController {
   }
 
   @Patch('parameters/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.edit')
   updateParameter(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -196,7 +202,7 @@ export class LabController {
   }
 
   @Post('bottle-types')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('bottle-types.create')
   createBottleType(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -206,7 +212,7 @@ export class LabController {
   }
 
   @Patch('bottle-types/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('bottle-types.edit')
   updateBottleType(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -232,7 +238,7 @@ export class LabController {
   }
 
   @Post('products')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('kits.create')
   createProduct(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -242,7 +248,7 @@ export class LabController {
   }
 
   @Patch('products/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('kits.edit')
   updateProduct(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -253,7 +259,7 @@ export class LabController {
   }
 
   @Put('products/:id/bottles')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('kits.edit')
   setProductBottles(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -264,7 +270,7 @@ export class LabController {
   }
 
   @Post('products/:id/variants')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('kits.edit')
   addVariant(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -275,7 +281,7 @@ export class LabController {
   }
 
   @Patch('variants/:id')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('kits.edit')
   updateVariant(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -286,7 +292,7 @@ export class LabController {
   }
 
   @Put('variants/:id/bottles')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('kits.edit')
   setVariantBottles(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -299,7 +305,7 @@ export class LabController {
   // ─── Starter catalogue ────────────────────────────────────────────────────
 
   @Post('starter-catalogue')
-  @RequirePermission('lab-setup.manage')
+  @RequirePermission('service-types.create', 'kits.create', 'bottle-types.create')
   importStarter(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,

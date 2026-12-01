@@ -8,7 +8,7 @@ import { BottleTypes } from '../kit-forms';
 export const metadata: Metadata = { title: 'Bottle types · FLUX' };
 
 export default async function BottleTypesPage() {
-  const { session, allowed } = await sessionWithPermission('lab-setup.view');
+  const { session, allowed } = await sessionWithPermission('bottle-types.view');
   if (!allowed) return <Forbidden />;
   const { data: bottles } = await loadOrNotFound<BottleTypeDto[]>('/lab/bottle-types');
   return (
@@ -19,7 +19,7 @@ export default async function BottleTypesPage() {
       />
       <BottleTypes
         bottles={bottles}
-        canManage={session.access.permissions.includes('lab-setup.manage')}
+        canManage={session.access.permissions.includes('bottle-types.edit')}
       />
     </>
   );

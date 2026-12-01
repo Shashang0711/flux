@@ -8,7 +8,7 @@ import { NewClientForm } from './new-client-form';
 export const metadata: Metadata = { title: 'New client · FLUX' };
 
 export default async function NewClientPage() {
-  const { allowed } = await sessionWithPermission('client.manage');
+  const { allowed } = await sessionWithPermission('clients.create');
   if (!allowed) return <Forbidden />;
   const { data: customFields } = await loadOrNotFound<CustomFieldDefinitionDto[]>(
     '/custom-fields?entity=client',

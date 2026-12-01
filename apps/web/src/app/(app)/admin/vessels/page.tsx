@@ -15,9 +15,9 @@ export default async function VesselsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('vessel.view');
+  const { session, allowed } = await sessionWithPermission('vessels.view');
   if (!allowed) return <Forbidden />;
-  const canManage = session.access.permissions.includes('vessel.manage');
+  const canManage = session.access.permissions.includes('vessels.create');
 
   const params = readParams(await searchParams, ['q', 'status', 'vesselTypeId', 'page'] as const);
   const query = new URLSearchParams({ pageSize: '20' });

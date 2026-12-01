@@ -22,10 +22,10 @@ export default async function AirwayBillPage({
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const permissions = session.access.permissions;
-  const canReceive = permissions.includes('receiving.receive');
+  const canReceive = permissions.includes('receiving.edit');
   const tabs = [
     { key: 'kits', name: 'Kits' },
-    ...(permissions.includes('audit.view') ? [{ key: 'audit', name: 'Audit' }] : []),
+    ...(permissions.includes('audit-log.view') ? [{ key: 'audit', name: 'Audit' }] : []),
   ];
   const requested = readParams(await searchParams, ['tab'] as const).tab;
   const tab = tabs.find((t) => t.key === requested)?.key ?? 'kits';

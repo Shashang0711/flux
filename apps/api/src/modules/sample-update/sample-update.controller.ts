@@ -21,7 +21,7 @@ const listQuery = pageQuerySchema.extend(sampleUpdateQuerySchema.shape);
  */
 @Controller('sample-updates')
 @RequireModule('samples')
-@RequirePermission('report.view')
+@RequirePermission('sample-update.view')
 export class SampleUpdateController {
   constructor(private readonly updates: SampleUpdateService) {}
 

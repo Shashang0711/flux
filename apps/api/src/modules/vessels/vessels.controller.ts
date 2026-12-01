@@ -21,7 +21,7 @@ const listQuerySchema = pageQuerySchema.extend(vesselListFilterSchema.shape);
 /** Vessels & Fleets module: reads need vessel.view, changes need vessel.manage. */
 @Controller('vessels')
 @RequireModule('vessels')
-@RequirePermission('vessel.view')
+@RequirePermission('vessels.view')
 export class VesselsController {
   constructor(private readonly vessels: VesselsService) {}
 
@@ -34,7 +34,7 @@ export class VesselsController {
   }
 
   @Post()
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.create')
   create(
     @CurrentTenant() tenant: TenantContext,
     @Body(new ZodValidationPipe(createVesselSchema)) input: z.output<typeof createVesselSchema>,
@@ -52,7 +52,7 @@ export class VesselsController {
   }
 
   @Patch(':id')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   update(
     @CurrentTenant() tenant: TenantContext,
     @Param('id', ParseUUIDPipe) id: string,

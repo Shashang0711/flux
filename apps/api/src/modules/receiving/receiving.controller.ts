@@ -18,7 +18,13 @@ import type { z } from 'zod';
 import { Paginated, pageQuerySchema } from '../../common/pagination/pagination';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
-import { CurrentTenant, CurrentUser, RequireModule, RequirePermission } from '../auth/decorators';
+import {
+  CurrentTenant,
+  CurrentUser,
+  RequireModule,
+  RequireAnyPermission,
+  RequirePermission,
+} from '../auth/decorators';
 import { ReceivingService } from './receiving.service';
 
 const body = <T extends z.ZodType>(schema: T) => Body(new ZodValidationPipe(schema));
@@ -34,7 +40,7 @@ const queueQuery = pageQuerySchema.extend(registrationQueueQuerySchema.shape);
  */
 @Controller('receiving')
 @RequireModule('receiving')
-@RequirePermission('receiving.view')
+@RequireAnyPermission('receiving.view', 'registration-queue.view')
 export class ReceivingController {
   constructor(private readonly receiving: ReceivingService) {}
 
@@ -62,7 +68,7 @@ export class ReceivingController {
   }
 
   @Post('airway-bills')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.create')
   createAirwayBill(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -72,7 +78,7 @@ export class ReceivingController {
   }
 
   @Patch('airway-bills/:id')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.edit')
   updateAirwayBill(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -83,7 +89,7 @@ export class ReceivingController {
   }
 
   @Post('airway-bills/:id/close')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.edit')
   close(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -93,7 +99,7 @@ export class ReceivingController {
   }
 
   @Post('airway-bills/:id/reopen')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.edit')
   reopen(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -103,7 +109,7 @@ export class ReceivingController {
   }
 
   @Post('airway-bills/:id/kits')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.create')
   receiveKit(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -119,7 +125,7 @@ export class ReceivingController {
   }
 
   @Patch('kits/:id')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.edit')
   updateKit(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -130,7 +136,7 @@ export class ReceivingController {
   }
 
   @Post('kits/:id/cancel')
-  @RequirePermission('receiving.receive')
+  @RequirePermission('receiving.edit')
   cancelKit(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,

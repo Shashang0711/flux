@@ -37,7 +37,7 @@ const statusQuery = Query(new ZodValidationPipe(relationshipListQuerySchema));
  */
 @Controller()
 @RequireModule('vessels')
-@RequirePermission('vessel.view')
+@RequirePermission('vessels.view')
 export class RelationshipsController {
   constructor(
     private readonly relationships: RelationshipsService,
@@ -56,7 +56,7 @@ export class RelationshipsController {
   }
 
   @Post('vessels/:id/relationships')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   link(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -68,7 +68,7 @@ export class RelationshipsController {
   }
 
   @Patch('relationships/:id')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   updateRelationship(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -80,7 +80,7 @@ export class RelationshipsController {
   }
 
   @Post('relationships/:id/end')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   end(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -92,7 +92,7 @@ export class RelationshipsController {
   }
 
   @Put('relationships/:id/fleet')
-  @RequirePermission('fleet.manage')
+  @RequirePermission('vessels.edit')
   setFleet(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -135,7 +135,7 @@ export class RelationshipsController {
   }
 
   @Post('fleets')
-  @RequirePermission('fleet.manage')
+  @RequirePermission('vessels.edit')
   createFleet(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -146,7 +146,7 @@ export class RelationshipsController {
   }
 
   @Patch('fleets/:id')
-  @RequirePermission('fleet.manage')
+  @RequirePermission('vessels.edit')
   updateFleet(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,

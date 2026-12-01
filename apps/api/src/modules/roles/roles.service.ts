@@ -19,6 +19,7 @@ import {
 import type { z } from 'zod';
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated, toSkipTake } from '../../common/pagination/pagination';
+import { PrismaService } from '../../database/prisma.service';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.service';
 import { compactChanges, fieldChanges, listChange, recordAudit } from '../audit/audit';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
@@ -88,10 +89,31 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-/** Roles of the caller's tenant (all access through TenantDb / row-level security). */
+/**
+ * Roles of a tenant (all access through TenantDb / row-level security). Tenant users read and
+ * assign them; the platform administrator defines them for a tenant it names.
+ */
 @Injectable()
 export class RolesService {
-  constructor(private readonly db: TenantDb) {}
+  constructor(
+    private readonly db: TenantDb,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /** Platform admin: the context of an existing tenant, or 404. */
+  async tenant(tenantId: string): Promise<TenantContext> {
+    const found = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true },
+    });
+    if (!found) throw AppException.notFound('Tenant', tenantId);
+    return { tenantId: found.id };
+  }
+
+  /** Effective (core + licensed) modules of the tenant. */
+  licensedModules(ctx: TenantContext): Promise<ModuleKey[]> {
+    return this.db.run(ctx.tenantId, tenantModules);
+  }
 
   list(ctx: TenantContext, query: PageQuery & RoleListFilter): Promise<Paginated<RoleSummaryDto>> {
     const where: Prisma.RoleWhereInput = {
@@ -337,7 +359,7 @@ export class RolesService {
       assertNoEscalation(actor, grantOf(role, licensed), licensed);
       // Staff only: client portal users never hold roles (also enforced by a trigger).
       const users = await tx.user.findMany({
-        where: { id: { in: userIds }, clientId: null },
+        where: { id: { in: userIds }, clientId: null, isPlatformProxy: false },
         select: {
           id: true,
           name: true,

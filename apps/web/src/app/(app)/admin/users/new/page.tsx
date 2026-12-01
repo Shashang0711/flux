@@ -8,7 +8,7 @@ import { NewUserForm } from './new-user-form';
 export const metadata: Metadata = { title: 'New user · FLUX' };
 
 export default async function NewUserPage() {
-  const { allowed } = await sessionWithPermission('user.manage');
+  const { allowed } = await sessionWithPermission('users.create');
   if (!allowed) return <Forbidden />;
   const { data: roles } = await loadOrNotFound<RoleSummaryDto[]>('/roles?pageSize=100');
   return (

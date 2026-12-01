@@ -8,7 +8,7 @@ import { ServiceTypeForm } from '../../catalogue-forms';
 export const metadata: Metadata = { title: 'New service type · FLUX' };
 
 export default async function NewServiceTypePage() {
-  const { allowed } = await sessionWithPermission('lab-setup.manage');
+  const { allowed } = await sessionWithPermission('service-types.create');
   if (!allowed) return <Forbidden />;
   const { data: categories } = await loadOrNotFound<LabCategoryDto[]>('/lab/categories');
   return (

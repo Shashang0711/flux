@@ -22,18 +22,18 @@ export default async function ServiceTypePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('lab-setup.view');
+  const { session, allowed } = await sessionWithPermission('service-types.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const permissions = session.access.permissions;
-  const canManage = permissions.includes('lab-setup.manage');
+  const canManage = permissions.includes('service-types.edit');
   const tabs = [
     { key: 'general', name: 'General' },
     { key: 'fields', name: 'Registration fields' },
     { key: 'parameters', name: 'Parameters' },
     { key: 'preview', name: 'Preview' },
     { key: 'kits', name: 'Kits' },
-    ...(permissions.includes('audit.view') ? [{ key: 'audit', name: 'Audit' }] : []),
+    ...(permissions.includes('audit-log.view') ? [{ key: 'audit', name: 'Audit' }] : []),
   ];
   const requested = readParams(await searchParams, ['tab'] as const).tab;
   const tab = tabs.find((t) => t.key === requested)?.key ?? 'general';

@@ -16,7 +16,7 @@ export default async function SamplesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('sample.view');
+  const { allowed } = await sessionWithPermission('samples.view');
   if (!allowed) return <Forbidden />;
   const params = readParams(await searchParams, ['q', 'status', 'page'] as const);
   const query = new URLSearchParams({ pageSize: '25' });

@@ -15,6 +15,12 @@ export interface AuthUser {
   modules: ModuleKey[];
   /** What the user may do, from their active roles. Empty for platform admins. */
   access: SessionAccess;
+  /**
+   * Set while a platform admin works inside a tenant: the real person. `id` and `tenantId`
+   * are then the tenant's hidden "FLUX platform" user, so records they create belong to a
+   * user of that tenant, and `access` is full access to it.
+   */
+  platformActor?: { id: string; name: string; email: string } | null;
   /** The current request (for the audit trail). Set by AuthGuard. */
   request?: { id?: string; ip?: string };
 }

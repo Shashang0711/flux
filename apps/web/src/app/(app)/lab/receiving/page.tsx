@@ -17,7 +17,7 @@ export default async function ReceivingPage({
 }) {
   const { session, allowed } = await sessionWithPermission('receiving.view');
   if (!allowed) return <Forbidden />;
-  const canReceive = session.access.permissions.includes('receiving.receive');
+  const canReceive = session.access.permissions.includes('receiving.create');
   const params = readParams(await searchParams, ['q', 'status', 'page'] as const);
   const query = new URLSearchParams({ pageSize: '20' });
   Object.entries(params).forEach(([k, v]) => v && query.set(k, v));
@@ -33,7 +33,7 @@ export default async function ReceivingPage({
         actions={
           canReceive && (
             <>
-              {session.access.permissions.includes('sample.register') && (
+              {session.access.permissions.includes('batches.create') && (
                 <Link className="btn" href="/lab/receive-register">
                   Receive & register
                 </Link>

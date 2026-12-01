@@ -22,7 +22,13 @@ import {
 import type { z } from 'zod';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
-import { CurrentTenant, CurrentUser, RequireModule, RequirePermission } from '../auth/decorators';
+import {
+  CurrentTenant,
+  CurrentUser,
+  RequireModule,
+  RequireAnyPermission,
+  RequirePermission,
+} from '../auth/decorators';
 import { TestingService } from './testing.service';
 
 type Out<T extends z.ZodType> = z.output<T>;
@@ -31,7 +37,7 @@ const uuid = (name = 'id') => Param(name, ParseUUIDPipe);
 /** Under Testing: reads need sample.view, entering and completing results sample.test. */
 @Controller('samples')
 @RequireModule('samples')
-@RequirePermission('sample.view')
+@RequireAnyPermission('testing.view', 'batches.view', 'samples.view')
 export class TestingController {
   constructor(private readonly testing: TestingService) {}
 
@@ -41,7 +47,7 @@ export class TestingController {
   }
 
   @Put(':id/results')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   saveSampleResults(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -53,7 +59,7 @@ export class TestingController {
   }
 
   @Post(':id/complete-results')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   complete(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -63,7 +69,7 @@ export class TestingController {
   }
 
   @Post(':id/reopen-results')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   reopen(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -81,7 +87,7 @@ export class TestingController {
   }
 
   @Post(':id/attachments')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   addAttachment(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -92,7 +98,7 @@ export class TestingController {
   }
 
   @Delete(':id/attachments/:attachmentId')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   removeAttachment(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -118,7 +124,7 @@ export class TestingController {
 
   /** Grid and CSV upload; ?dryRun=true validates and previews without saving. */
   @Put('batches/:id/results')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   saveBatchResults(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -131,7 +137,7 @@ export class TestingController {
   }
 
   @Post('batches/:id/start-testing')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   startTesting(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -141,7 +147,7 @@ export class TestingController {
   }
 
   @Post('batches/:id/complete-results')
-  @RequirePermission('sample.test')
+  @RequirePermission('samples.edit')
   completeBatch(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,

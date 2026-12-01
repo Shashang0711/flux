@@ -8,7 +8,7 @@ import { ReceiveRegisterForm } from './receive-register-form';
 export const metadata: Metadata = { title: 'Receive & register · FLUX' };
 
 export default async function ReceiveRegisterPage() {
-  const { allowed } = await sessionWithPermission('receiving.receive', 'sample.register');
+  const { allowed } = await sessionWithPermission('receiving.create', 'batches.create');
   if (!allowed) return <Forbidden />;
   const { data: options } = await loadOrNotFound<ReceiveRegisterOptionsDto>(
     '/samples/receive-register-options',

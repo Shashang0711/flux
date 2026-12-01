@@ -17,9 +17,9 @@ export default async function ServiceTypesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('lab-setup.view');
+  const { session, allowed } = await sessionWithPermission('service-types.view');
   if (!allowed) return <Forbidden />;
-  const canManage = session.access.permissions.includes('lab-setup.manage');
+  const canManage = session.access.permissions.includes('service-types.create');
   const params = readParams(await searchParams, ['list', 'q', 'categoryId'] as const);
   const list = params.list === 'categories' ? 'categories' : 'service-types';
 

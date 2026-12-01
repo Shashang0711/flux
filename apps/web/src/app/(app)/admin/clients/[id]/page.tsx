@@ -29,11 +29,11 @@ export default async function ClientPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('client.view');
+  const { session, allowed } = await sessionWithPermission('clients.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const permissions = session.access.permissions;
-  const canManage = permissions.includes('client.manage');
+  const canManage = permissions.includes('clients.edit');
 
   const tabs = [
     { key: 'overview', name: 'Overview' },
@@ -41,16 +41,16 @@ export default async function ClientPage({
     { key: 'contacts', name: 'Contacts' },
     { key: 'billing', name: 'Billing Parties' },
     { key: 'notifications', name: 'Notifications' },
-    ...(session.modules.includes('vessels') && permissions.includes('vessel.view')
+    ...(session.modules.includes('vessels') && permissions.includes('vessels.view')
       ? [
           { key: 'vessels', name: 'Vessels' },
           { key: 'fleets', name: 'Fleets' },
         ]
       : []),
-    ...(session.modules.includes('client-portal') && permissions.includes('user.view')
+    ...(session.modules.includes('client-portal') && permissions.includes('users.view')
       ? [{ key: 'portal-users', name: 'Portal users' }]
       : []),
-    ...(permissions.includes('audit.view') ? [{ key: 'audit', name: 'Audit' }] : []),
+    ...(permissions.includes('audit-log.view') ? [{ key: 'audit', name: 'Audit' }] : []),
   ];
   const requested = readParams(await searchParams, ['tab'] as const).tab;
   const tab = tabs.find((t) => t.key === requested)?.key ?? 'overview';
@@ -111,14 +111,14 @@ export default async function ClientPage({
         <ClientFleets
           client={client}
           fleets={(await loadOrNotFound<FleetDto[]>(`/clients/${id}/fleets`)).data}
-          canManage={permissions.includes('fleet.manage')}
+          canManage={permissions.includes('vessels.edit')}
         />
       )}
       {tab === 'portal-users' && (
         <ClientPortalUsers
           client={client}
           users={(await loadOrNotFound<PortalUserDto[]>(`/clients/${id}/portal-users`)).data}
-          canManage={permissions.includes('user.manage')}
+          canManage={permissions.includes('users.edit')}
         />
       )}
       {tab === 'audit' && (

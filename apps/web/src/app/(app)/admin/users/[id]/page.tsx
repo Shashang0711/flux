@@ -11,18 +11,18 @@ import { ResetPasswordForm, UserDetailsForm, UserRolesForm, UserStatusCard } fro
 export const metadata: Metadata = { title: 'User · FLUX' };
 
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
-  const { session, allowed } = await sessionWithPermission('user.view');
+  const { session, allowed } = await sessionWithPermission('users.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
-  const canManage = session.access.permissions.includes('user.manage');
+  const canManage = session.access.permissions.includes('users.edit');
   const isSelf = session.user.id === id;
 
   const { data: user } = await loadOrNotFound<UserDto>(`/users/${id}`);
-  const roles = session.access.permissions.includes('role.view')
+  const roles = session.access.permissions.includes('roles.view')
     ? (await loadOrNotFound<RoleSummaryDto[]>('/roles?pageSize=100')).data
     : [];
 
-  const canAudit = session.access.permissions.includes('audit.view');
+  const canAudit = session.access.permissions.includes('audit-log.view');
   const history = canAudit
     ? (await loadOrNotFound<AuditLogDto[]>(`/audit-logs?entityId=${id}&pageSize=10`)).data
     : [];

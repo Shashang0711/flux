@@ -14,142 +14,204 @@ export const PORTAL_KEYS = PORTALS.map((p) => p.key) as [PortalKey, ...PortalKey
 /** Portals the built-in Administrator role grants (the client portal is for client users). */
 export const SYSTEM_ROLE_PORTALS: readonly PortalKey[] = ['ADMIN', 'LAB', 'FINANCE'];
 
-export interface PermissionDefinition {
+/** What a role may do on a menu. */
+export const PERMISSION_ACTIONS = [
+  { key: 'view', name: 'View' },
+  { key: 'create', name: 'Create' },
+  { key: 'edit', name: 'Edit' },
+  { key: 'delete', name: 'Delete' },
+  { key: 'approve', name: 'Approve / reject' },
+  { key: 'publish', name: 'Publish' },
+] as const;
+export type PermissionAction = (typeof PERMISSION_ACTIONS)[number]['key'];
+
+export interface PermissionMenu {
+  /** Menu key: permission keys are `${menu}.${action}`. */
   key: string;
   module: ModuleKey;
   name: string;
-  /** Holding this permission also grants these (e.g. manage implies view). */
-  implies?: readonly string[];
+  /** Only the actions this menu really has (e.g. vessels are deactivated, never deleted). */
+  actions: readonly PermissionAction[];
+  /** What each action allows, shown in the role editor. */
+  hints?: Partial<Record<PermissionAction, string>>;
 }
 
 /**
- * Permission catalogue. Roles combine these; tenants cannot invent new keys.
- * Keys are stored in the database: never rename one, only add or retire.
+ * Permissions per menu: each sidebar menu has View plus the actions it supports. Roles combine
+ * these; organisations cannot invent keys. Keys are stored in the database: never rename one,
+ * only add or retire (the M22 migration converted the earlier module-wide keys).
  */
-export const PERMISSIONS = [
+export const PERMISSION_MENUS = [
   // Administration (core)
-  { key: 'user.view', module: 'administration', name: 'View users' },
   {
-    key: 'user.manage',
+    key: 'users',
     module: 'administration',
-    name: 'Create, edit and disable users; assign roles',
-    implies: ['user.view', 'role.view'],
+    name: 'Users',
+    actions: ['view', 'create', 'edit'],
+    hints: { edit: 'Edit, disable, reset passwords and assign roles' },
   },
-  { key: 'role.view', module: 'administration', name: 'View roles and permissions' },
+  { key: 'roles', module: 'administration', name: 'Roles', actions: ['view'] },
   {
-    key: 'role.manage',
+    key: 'reference-data',
     module: 'administration',
-    name: 'Create, edit and clone roles',
-    implies: ['role.view'],
-  },
-  { key: 'audit.view', module: 'administration', name: 'View the audit log' },
-  {
-    key: 'reference-data.manage',
-    module: 'administration',
-    name: 'Manage reference data (add own items, hide FLUX defaults)',
+    name: 'Reference data',
+    actions: ['view', 'create', 'edit', 'delete'],
+    hints: { edit: 'Edit own values; hide or show FLUX values' },
   },
   {
-    key: 'custom-field.manage',
+    key: 'custom-fields',
     module: 'administration',
-    name: 'Define custom fields for records',
+    name: 'Custom fields',
+    actions: ['view', 'create', 'edit'],
   },
+  { key: 'audit-log', module: 'administration', name: 'Audit log', actions: ['view'] },
 
   // Clients
-  { key: 'client.view', module: 'clients', name: 'View clients' },
   {
-    key: 'client.manage',
+    key: 'clients',
     module: 'clients',
-    name: 'Create and edit clients, billing parties and contacts',
-    implies: ['client.view'],
+    name: 'Clients',
+    actions: ['view', 'create', 'edit'],
+    hints: { edit: 'Addresses, contacts, billing parties and notification rules' },
   },
 
   // Vessels & fleets
-  { key: 'vessel.view', module: 'vessels', name: 'View vessels and fleets' },
   {
-    key: 'vessel.manage',
+    key: 'vessels',
     module: 'vessels',
-    name: 'Create and edit vessels and client relationships',
-    implies: ['vessel.view'],
-  },
-  {
-    key: 'fleet.manage',
-    module: 'vessels',
-    name: 'Create fleets and assign vessels',
-    implies: ['vessel.view'],
+    name: 'Vessels',
+    actions: ['view', 'create', 'edit'],
+    hints: { edit: 'Client relationships, fleets, billing/contact/notification overrides' },
   },
 
   // Laboratory setup
-  { key: 'lab-setup.view', module: 'lab-setup', name: 'View laboratory master data' },
   {
-    key: 'lab-setup.manage',
+    key: 'service-types',
     module: 'lab-setup',
-    name: 'Manage categories, service types, products and bottles',
-    implies: ['lab-setup.view'],
+    name: 'Service types',
+    actions: ['view', 'create', 'edit'],
+    hints: { edit: 'Categories, registration fields and parameters' },
+  },
+  { key: 'kits', module: 'lab-setup', name: 'Kits', actions: ['view', 'create', 'edit'] },
+  {
+    key: 'bottle-types',
+    module: 'lab-setup',
+    name: 'Bottle types',
+    actions: ['view', 'create', 'edit'],
   },
 
   // Receiving
-  { key: 'receiving.view', module: 'receiving', name: 'View airway bills and received kits' },
   {
-    key: 'receiving.receive',
+    key: 'receiving',
     module: 'receiving',
-    name: 'Receive kits (bulk and receive & register)',
-    implies: ['receiving.view'],
+    name: 'Receiving',
+    actions: ['view', 'create', 'edit'],
+    hints: {
+      create: 'Create airway bills and receive kits',
+      edit: 'Edit, close/reopen airway bills; edit or cancel kits',
+    },
+  },
+  {
+    key: 'registration-queue',
+    module: 'receiving',
+    name: 'Registration queue',
+    actions: ['view'],
   },
 
   // Samples
-  { key: 'sample.view', module: 'samples', name: 'View samples and batches' },
+  { key: 'testing', module: 'samples', name: 'Under testing', actions: ['view'] },
   {
-    key: 'sample.register',
+    key: 'batches',
     module: 'samples',
-    name: 'Register batches and samples',
-    implies: ['sample.view'],
+    name: 'Batches',
+    actions: ['view', 'create'],
+    hints: { create: 'Register batches and samples' },
   },
   {
-    key: 'sample.test',
+    key: 'samples',
     module: 'samples',
-    name: 'Enter and upload test results',
-    implies: ['sample.view'],
+    name: 'Samples',
+    actions: ['view', 'edit'],
+    hints: { edit: 'Enter and upload test results, attachments' },
   },
 
   // Reports
-  { key: 'report.view', module: 'reports', name: 'View reports and sample status' },
+  { key: 'sample-update', module: 'reports', name: 'Sample update', actions: ['view'] },
   {
-    key: 'report.upload',
+    key: 'lab-reports',
     module: 'reports',
-    name: 'Upload lab reports for review',
-    implies: ['report.view'],
+    name: 'Lab reports',
+    actions: ['view', 'create', 'edit'],
+    hints: { create: 'Upload lab reports for review', edit: 'Upload a new version' },
   },
   {
-    key: 'report.review',
+    key: 'report-review',
     module: 'reports',
-    name: 'Review reports: reject or mark ready to publish',
-    implies: ['report.view'],
+    name: 'Report review',
+    actions: ['view', 'approve'],
   },
-  {
-    key: 'report.publish',
-    module: 'reports',
-    name: 'Publish final reports',
-    implies: ['report.view'],
-  },
+  { key: 'publish', module: 'reports', name: 'Publish', actions: ['view', 'publish'] },
 
-  // Client portal
+  // Client portal (fixed access of client users)
   {
-    key: 'client-portal.view',
+    key: 'client-portal',
     module: 'client-portal',
-    name: 'View own vessels, samples and published reports',
+    name: 'Client portal',
+    actions: ['view'],
+    hints: { view: 'Own vessels, samples and published reports' },
   },
 
   // Finance
-  { key: 'invoice.view', module: 'finance', name: 'View invoices and credit notes' },
   {
-    key: 'invoice.manage',
+    key: 'invoices',
     module: 'finance',
-    name: 'Create invoices and credit notes',
-    implies: ['invoice.view'],
+    name: 'Invoices',
+    actions: ['view', 'create', 'edit', 'delete'],
   },
-] as const satisfies readonly PermissionDefinition[];
+] as const satisfies readonly PermissionMenu[];
 
-export type PermissionKey = (typeof PERMISSIONS)[number]['key'];
+type Menus = (typeof PERMISSION_MENUS)[number];
+type KeysOf<M> = M extends { key: infer K extends string; actions: readonly (infer A)[] }
+  ? `${K}.${A & string}`
+  : never;
+
+export interface PermissionDefinition {
+  key: string;
+  module: ModuleKey;
+  menu: string;
+  action: PermissionAction;
+  name: string;
+  /** Holding this permission also grants these (any action implies View of its menu). */
+  implies?: readonly string[];
+}
+
+/** Extra grants an action needs to be usable (e.g. assigning roles needs to see them). */
+const EXTRA_IMPLIES: Record<string, readonly string[]> = {
+  'users.create': ['roles.view'],
+  'users.edit': ['roles.view'],
+};
+
+/** Every permission, flattened from the menus. */
+export const PERMISSIONS: readonly (PermissionDefinition & { key: KeysOf<Menus> })[] =
+  PERMISSION_MENUS.flatMap((menu: PermissionMenu) =>
+    menu.actions.map((action) => {
+      const key = `${menu.key}.${action}`;
+      const implies = [
+        ...(action === 'view' ? [] : [`${menu.key}.view`]),
+        ...(EXTRA_IMPLIES[key] ?? []),
+      ];
+      return {
+        key: key as KeysOf<Menus>,
+        module: menu.module,
+        menu: menu.key,
+        action,
+        name: `${menu.name}: ${PERMISSION_ACTIONS.find((a) => a.key === action)!.name}`,
+        ...(implies.length ? { implies } : {}),
+      };
+    }),
+  );
+
+export type PermissionKey = KeysOf<Menus>;
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key) as [PermissionKey, ...PermissionKey[]];
 
 export function isPermissionKey(value: string): value is PermissionKey {

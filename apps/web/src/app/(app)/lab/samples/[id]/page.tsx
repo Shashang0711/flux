@@ -13,7 +13,7 @@ import { SampleResults } from './sample-results';
 export const metadata: Metadata = { title: 'Sample · FLUX' };
 
 export default async function SamplePage({ params }: { params: Promise<{ id: string }> }) {
-  const { session, allowed } = await sessionWithPermission('sample.view');
+  const { session, allowed } = await sessionWithPermission('samples.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const [{ data: s }, { data: results }, { data: attachments }] = await Promise.all([
@@ -73,7 +73,7 @@ export default async function SamplePage({ params }: { params: Promise<{ id: str
               <dt>Lab report</dt>
               <dd>
                 {s.labReport ? (
-                  permissions.includes('report.view') ? (
+                  permissions.includes('lab-reports.view') ? (
                     <Link href={`/lab/reports/${s.labReport.id}`}>{s.labReport.code}</Link>
                   ) : (
                     s.labReport.code
@@ -103,14 +103,14 @@ export default async function SamplePage({ params }: { params: Promise<{ id: str
         </section>
         <section className="card" id="results">
           <h2 className="card-title">Results</h2>
-          <SampleResults data={results} canTest={permissions.includes('sample.test')} />
+          <SampleResults data={results} canTest={permissions.includes('samples.edit')} />
         </section>
         <section className="card">
           <h2 className="card-title">Attachments</h2>
           <SampleAttachments
             sampleId={s.id}
             attachments={attachments}
-            canEdit={permissions.includes('sample.test') && !s.labReport}
+            canEdit={permissions.includes('samples.edit') && !s.labReport}
           />
         </section>
         <section className="card">

@@ -16,7 +16,7 @@ export default async function CustomFieldsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('custom-field.manage');
+  const { allowed } = await sessionWithPermission('custom-fields.view');
   if (!allowed) return <Forbidden />;
 
   const { data: entities } = await loadOrNotFound<Entity[]>('/custom-fields/entities');

@@ -26,7 +26,7 @@ import { PortalUsersService } from './portal-users.service';
 /** Portal users tab of a client (staff side). */
 @Controller('clients/:clientId/portal-users')
 @RequireModule('client-portal')
-@RequirePermission('client.view', 'user.view')
+@RequirePermission('clients.view', 'users.view')
 export class PortalUsersController {
   constructor(private readonly portalUsers: PortalUsersService) {}
 
@@ -39,7 +39,7 @@ export class PortalUsersController {
   }
 
   @Post()
-  @RequirePermission('client.view', 'user.manage')
+  @RequirePermission('clients.view', 'users.create')
   create(
     @CurrentTenant() tenant: TenantContext,
     @Param('clientId', ParseUUIDPipe) clientId: string,
@@ -51,7 +51,7 @@ export class PortalUsersController {
   }
 
   @Patch(':id')
-  @RequirePermission('client.view', 'user.manage')
+  @RequirePermission('clients.view', 'users.edit')
   update(
     @CurrentTenant() tenant: TenantContext,
     @Param('clientId', ParseUUIDPipe) clientId: string,
@@ -63,7 +63,7 @@ export class PortalUsersController {
   }
 
   @Post(':id/reset-password')
-  @RequirePermission('client.view', 'user.manage')
+  @RequirePermission('clients.view', 'users.edit')
   @HttpCode(HttpStatus.NO_CONTENT)
   async resetPassword(
     @CurrentTenant() tenant: TenantContext,

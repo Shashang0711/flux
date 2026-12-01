@@ -13,7 +13,7 @@ export default async function LabReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('report.view');
+  const { allowed } = await sessionWithPermission('lab-reports.view');
   if (!allowed) return <Forbidden />;
   const params = readParams(await searchParams, ['q', 'status', 'page'] as const);
   const query = new URLSearchParams({ pageSize: '20' });

@@ -46,6 +46,41 @@
   margin-bottom: 8px;
 }
 
+.matrixWrap {
+  overflow-x: auto;
+}
+
+.matrix {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+
+.matrix th,
+.matrix td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.matrix th[scope='row'],
+.matrix thead th:first-child {
+  text-align: left;
+  font-weight: 500;
+  width: 40%;
+}
+
+.matrix thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.matrix input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
 .dialog {
   border: 1px solid var(--border);
   border-radius: 8px;

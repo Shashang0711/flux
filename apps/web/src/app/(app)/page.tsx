@@ -37,7 +37,7 @@ function tenantStats(session: SessionInfo): Stat[] {
   const can = (p: string) => session.access.permissions.includes(p as never);
   const has = (m: string) => session.modules.includes(m);
   const stats: Stat[] = [];
-  if (has('clients') && can('client.view')) {
+  if (has('clients') && can('clients.view')) {
     stats.push({
       label: 'Active clients',
       icon: 'clients',
@@ -45,7 +45,7 @@ function tenantStats(session: SessionInfo): Stat[] {
       value: count('/clients?status=ACTIVE'),
     });
   }
-  if (has('vessels') && can('vessel.view')) {
+  if (has('vessels') && can('vessels.view')) {
     stats.push({
       label: 'Active vessels',
       icon: 'vessels',
@@ -53,20 +53,12 @@ function tenantStats(session: SessionInfo): Stat[] {
       value: count('/vessels?status=ACTIVE'),
     });
   }
-  if (can('user.view')) {
+  if (can('users.view')) {
     stats.push({
       label: 'Users',
       icon: 'users',
       href: '/admin/users',
       value: count('/users?status=ACTIVE'),
-    });
-  }
-  if (can('role.view')) {
-    stats.push({
-      label: 'Roles',
-      icon: 'roles',
-      href: '/admin/roles',
-      value: count('/roles?isActive=true'),
     });
   }
   return stats;
@@ -90,22 +82,22 @@ function platformStats(): Stat[] {
 }
 
 function quickActions(session: SessionInfo): { label: string; href: string; icon: IconName }[] {
-  if (session.user.isPlatformAdmin) {
+  if (session.user.isPlatformAdmin && !session.tenant) {
     return [
-      { label: 'New tenant', href: '/platform/tenants/new', icon: 'tenants' },
-      { label: 'FLUX defaults', href: '/platform/reference-data', icon: 'reference' },
+      { label: 'Organisation settings', href: '/platform/organisation', icon: 'tenants' },
+      { label: 'Masters', href: '/platform/masters', icon: 'reference' },
     ];
   }
   const can = (p: string) => session.access.permissions.includes(p as never);
   const has = (m: string) => session.modules.includes(m);
   return [
-    ...(has('clients') && can('client.manage')
+    ...(has('clients') && can('clients.create')
       ? [{ label: 'New client', href: '/admin/clients/new', icon: 'clients' as const }]
       : []),
-    ...(has('vessels') && can('vessel.manage')
+    ...(has('vessels') && can('vessels.create')
       ? [{ label: 'New vessel', href: '/admin/vessels/new', icon: 'vessels' as const }]
       : []),
-    ...(can('user.manage')
+    ...(can('users.create')
       ? [{ label: 'New user', href: '/admin/users/new', icon: 'users' as const }]
       : []),
   ];
@@ -114,7 +106,8 @@ function quickActions(session: SessionInfo): { label: string; href: string; icon
 export default async function HomePage() {
   const session = await requireSession();
   const { user, tenant, access } = session;
-  const stats = user.isPlatformAdmin ? platformStats() : tenantStats(session);
+  // A platform admin working inside a tenant sees that tenant's dashboard.
+  const stats = user.isPlatformAdmin && !tenant ? platformStats() : tenantStats(session);
   const [values, health] = await Promise.all([
     Promise.all(stats.map((s) => s.value)),
     loadHealth(),
@@ -168,7 +161,9 @@ export default async function HomePage() {
             <dt>Roles</dt>
             <dd>
               {user.isPlatformAdmin
-                ? 'Platform administrator'
+                ? tenant
+                  ? 'Super admin (full access to this organisation)'
+                  : 'Super admin'
                 : user.roles.map((r) => r.name).join(', ') || 'No roles assigned'}
             </dd>
             {tenant && (

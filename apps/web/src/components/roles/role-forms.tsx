@@ -1,15 +1,30 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
-import type { RoleDto, RoleUserDto, UserDto } from '@flux/shared';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  PERMISSION_ACTIONS,
+  PERMISSION_MENUS,
+  type PermissionMenu,
+  type RoleDto,
+  type RoleUserDto,
+} from '@flux/shared';
 import { Field, FormStatus } from '@/components/field';
 import { StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
-import type { AccessCatalogue } from '../catalogue';
+import type { AccessCatalogue } from './catalogue';
 import styles from './tabs.module.css';
+
+/**
+ * Role editing forms. Role definitions are changed by the platform administrator only, so
+ * `apiBase` is the platform path of the tenant's roles (`/platform/tenants/:id/roles`).
+ */
+interface RoleApi {
+  /** API path of the roles collection, e.g. `/platform/tenants/<id>/roles`. */
+  apiBase: string;
+}
 
 function SaveButton({ pending, label = 'Save' }: { pending: boolean; label?: string }) {
   return (
@@ -21,7 +36,11 @@ function SaveButton({ pending, label = 'Save' }: { pending: boolean; label?: str
   );
 }
 
-export function GeneralForm({ role, disabled }: { role: RoleDto; disabled: boolean }) {
+export function GeneralForm({
+  role,
+  disabled,
+  apiBase,
+}: RoleApi & { role: RoleDto; disabled: boolean }) {
   const { pending, error, fields, success, run } = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,7 +48,7 @@ export function GeneralForm({ role, disabled }: { role: RoleDto; disabled: boole
     const description = String(data.get('description') ?? '').trim();
     await run(
       () =>
-        apiFetch(`/roles/${role.id}`, {
+        apiFetch(`${apiBase}/${role.id}`, {
           method: 'PATCH',
           body: JSON.stringify({
             name: data.get('name'),
@@ -97,14 +116,19 @@ export function GeneralForm({ role, disabled }: { role: RoleDto; disabled: boole
   );
 }
 
-function useListSave(role: RoleDto, path: 'portals' | 'modules' | 'permissions', success: string) {
+function useListSave(
+  apiBase: string,
+  role: RoleDto,
+  path: 'portals' | 'modules' | 'permissions',
+  success: string,
+) {
   const mutation = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget).getAll(path);
     await mutation.run(
       () =>
-        apiFetch(`/roles/${role.id}/${path}`, {
+        apiFetch(`${apiBase}/${role.id}/${path}`, {
           method: 'PUT',
           body: JSON.stringify({ [path]: values }),
         }),
@@ -118,12 +142,14 @@ export function PortalsForm({
   role,
   catalogue,
   disabled,
-}: {
+  apiBase,
+}: RoleApi & {
   role: RoleDto;
   catalogue: AccessCatalogue;
   disabled: boolean;
 }) {
   const { pending, error, success, onSubmit } = useListSave(
+    apiBase,
     role,
     'portals',
     'Portal access saved.',
@@ -158,12 +184,14 @@ export function ModulesForm({
   role,
   catalogue,
   disabled,
-}: {
+  apiBase,
+}: RoleApi & {
   role: RoleDto;
   catalogue: AccessCatalogue;
   disabled: boolean;
 }) {
   const { pending, error, success, onSubmit } = useListSave(
+    apiBase,
     role,
     'modules',
     'Module access saved.',
@@ -195,55 +223,107 @@ export function ModulesForm({
   );
 }
 
+/** Keeps a menu's row consistent: any action ticks View; unticking View clears the row. */
+function syncMenuRow(event: ChangeEvent<HTMLFormElement>) {
+  const input = event.target as unknown as HTMLInputElement;
+  if (input.type !== 'checkbox' || input.name !== 'permissions') return;
+  const [menu, action] = input.value.split('.');
+  const row = event.currentTarget.querySelectorAll<HTMLInputElement>(
+    `input[name="permissions"][value^="${menu}."]`,
+  );
+  row.forEach((box) => {
+    if (box.disabled) return;
+    if (action !== 'view' && input.checked && box.value === `${menu}.view`) box.checked = true;
+    if (action === 'view' && !input.checked) box.checked = false;
+  });
+}
+
+/** Role Permissions tab: per module, a grid of its menus (rows) and actions (columns). */
 export function PermissionsForm({
   role,
   catalogue,
   disabled,
-}: {
+  apiBase,
+}: RoleApi & {
   role: RoleDto;
   catalogue: AccessCatalogue;
   disabled: boolean;
 }) {
   const { pending, error, success, onSubmit } = useListSave(
+    apiBase,
     role,
     'permissions',
     'Permissions saved.',
   );
-  const modules = catalogue.modules.filter((m) =>
-    catalogue.permissions.some((p) => p.module === m.key),
-  );
+  const offered = new Set(catalogue.permissions.map((p) => p.key));
+  const menusOf = (module: string) =>
+    PERMISSION_MENUS.filter(
+      (m) => m.module === module && m.actions.some((a) => offered.has(`${m.key}.${a}`)),
+    );
+  const modules = catalogue.modules.filter((m) => menusOf(m.key).length > 0);
+  const granted = new Set<string>(role.permissions);
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={onSubmit} onChange={syncMenuRow}>
       <p className="muted" style={{ marginTop: 0 }}>
-        Actions this role can perform. A module must be enabled in Module Access first.
+        What this role can do on each menu. Any action also gives View. A module must be enabled in
+        Module Access first.
       </p>
       {modules.map((module) => {
         const enabled = role.modules.includes(module.key);
+        const menus = menusOf(module.key);
+        const actions = PERMISSION_ACTIONS.filter((a) =>
+          menus.some((m) => (m.actions as readonly string[]).includes(a.key)),
+        );
         return (
           <fieldset key={module.key} className={styles.permissionGroup}>
             <legend>
               {module.name}
               {!enabled && <span className="muted"> · module not enabled for this role</span>}
             </legend>
-            <div className="stack" style={{ gap: 8 }}>
-              {catalogue.permissions
-                .filter((p) => p.module === module.key)
-                .map((permission) => (
-                  <label key={permission.key} className={`check ${enabled ? '' : 'check-muted'}`}>
-                    <input
-                      type="checkbox"
-                      name="permissions"
-                      value={permission.key}
-                      defaultChecked={role.permissions.includes(permission.key as never)}
-                      disabled={disabled || !enabled}
-                    />
-                    <span>
-                      {permission.name}
-                      <br />
-                      <code className="muted">{permission.key}</code>
-                    </span>
-                  </label>
-                ))}
+            <div className={styles.matrixWrap}>
+              <table className={styles.matrix}>
+                <thead>
+                  <tr>
+                    <th scope="col">Menu</th>
+                    {actions.map((a) => (
+                      <th key={a.key} scope="col">
+                        {a.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {menus.map((menu) => (
+                    <tr key={menu.key}>
+                      <th scope="row">{menu.name}</th>
+                      {actions.map((a) => {
+                        const key = `${menu.key}.${a.key}`;
+                        if (!(menu.actions as readonly string[]).includes(a.key)) {
+                          return (
+                            <td key={a.key} className="muted" aria-label="Not applicable">
+                              —
+                            </td>
+                          );
+                        }
+                        const hint = (menu as PermissionMenu).hints?.[a.key];
+                        return (
+                          <td key={a.key}>
+                            <input
+                              type="checkbox"
+                              name="permissions"
+                              value={key}
+                              aria-label={`${menu.name}: ${a.name}`}
+                              title={hint}
+                              defaultChecked={granted.has(key)}
+                              disabled={disabled || !enabled}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </fieldset>
         );
@@ -256,92 +336,33 @@ export function PermissionsForm({
   );
 }
 
-export function AssignedUsers({
-  role,
-  assigned,
-  allUsers,
-  canAssign,
-}: {
-  role: RoleDto;
-  assigned: RoleUserDto[];
-  allUsers: UserDto[];
-  canAssign: boolean;
-}) {
-  const { pending, error, run } = useMutation();
-  const unassigned = allUsers.filter((u) => !assigned.some((a) => a.id === u.id));
-
-  async function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const userIds = new FormData(event.currentTarget).getAll('userIds');
-    if (userIds.length === 0) return;
-    await run(() =>
-      apiFetch(`/roles/${role.id}/users`, { method: 'POST', body: JSON.stringify({ userIds }) }),
-    );
-  }
-
-  async function remove(user: RoleUserDto) {
-    if (!window.confirm(`Remove ${user.name} from ${role.name}?`)) return;
-    await run(() => apiFetch<void>(`/roles/${role.id}/users/${user.id}`, { method: 'DELETE' }));
-  }
-
+/** Assigned Users tab, read-only: the tenant assigns roles from each user's page. */
+export function AssignedUsers({ assigned }: { assigned: RoleUserDto[] }) {
   return (
-    <div className="stack">
-      <FormStatus error={error} />
-      <DataTable
-        label="Assigned users"
-        rows={assigned}
-        rowKey={(u) => u.id}
-        empty="No users have this role."
-        columns={[
-          { header: 'Name', primary: true, cell: (u) => u.name },
-          { header: 'Email', cell: (u) => u.email },
-          { header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },
-          ...(canAssign
-            ? [
-                {
-                  header: 'Actions',
-                  actions: true,
-                  cell: (u: RoleUserDto) => (
-                    <button
-                      className="btn btn-danger"
-                      type="button"
-                      disabled={pending}
-                      onClick={() => remove(u)}
-                    >
-                      Remove
-                    </button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {canAssign && unassigned.length > 0 && (
-        <form className="stack" style={{ gap: 8 }} onSubmit={add}>
-          <h3 className="card-title" style={{ margin: 0 }}>
-            Add users
-          </h3>
-          {unassigned.map((user) => (
-            <label key={user.id} className="check">
-              <input type="checkbox" name="userIds" value={user.id} />
-              <span>
-                {user.name} <span className="muted">· {user.email}</span>
-              </span>
-            </label>
-          ))}
-          <div className="form-actions">
-            <button className="btn btn-primary" type="submit" disabled={pending}>
-              {pending ? 'Saving…' : 'Add selected'}
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
+    <DataTable
+      label="Assigned users"
+      rows={assigned}
+      rowKey={(u) => u.id}
+      empty="No users have this role."
+      columns={[
+        { header: 'Name', primary: true, cell: (u) => u.name },
+        { header: 'Email', cell: (u) => u.email },
+        { header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },
+      ]}
+    />
   );
 }
 
 /** Clone From → New Role Name with the copy options from the specification. */
-export function CloneRoleButton({ role }: { role: RoleDto }) {
+export function CloneRoleButton({
+  role,
+  apiBase,
+  pageBase,
+}: RoleApi & {
+  role: RoleDto;
+  /** Page path of the roles list; the clone opens at `${pageBase}/<id>`. */
+  pageBase: string;
+}) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -352,7 +373,7 @@ export function CloneRoleButton({ role }: { role: RoleDto }) {
     const data = new FormData(event.currentTarget);
     await run(
       () =>
-        apiFetch<RoleDto>(`/roles/${role.id}/clone`, {
+        apiFetch<RoleDto>(`${apiBase}/${role.id}/clone`, {
           method: 'POST',
           body: JSON.stringify({
             name: data.get('name'),
@@ -364,7 +385,7 @@ export function CloneRoleButton({ role }: { role: RoleDto }) {
       {
         onSuccess: ({ data: clone }) => {
           dialog.current?.close();
-          router.push(`/admin/roles/${clone.id}`);
+          router.push(`${pageBase}/${clone.id}`);
         },
         refresh: false,
       },

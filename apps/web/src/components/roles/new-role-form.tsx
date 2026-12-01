@@ -6,9 +6,19 @@ import type { RoleDto } from '@flux/shared';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
-import type { AccessCatalogue } from '../catalogue';
+import type { AccessCatalogue } from './catalogue';
 
-export function NewRoleForm({ portals }: { portals: AccessCatalogue['portals'] }) {
+export function NewRoleForm({
+  portals,
+  apiBase,
+  pageBase,
+}: {
+  portals: AccessCatalogue['portals'];
+  /** API path of the tenant's roles collection. */
+  apiBase: string;
+  /** Page path of the roles list; the new role opens at `${pageBase}/<id>`. */
+  pageBase: string;
+}) {
   const router = useRouter();
   const { pending, error, fields, run } = useMutation();
 
@@ -18,7 +28,7 @@ export function NewRoleForm({ portals }: { portals: AccessCatalogue['portals'] }
     const description = String(data.get('description') ?? '').trim();
     await run(
       () =>
-        apiFetch<RoleDto>('/roles', {
+        apiFetch<RoleDto>(apiBase, {
           method: 'POST',
           body: JSON.stringify({
             name: data.get('name'),
@@ -27,7 +37,7 @@ export function NewRoleForm({ portals }: { portals: AccessCatalogue['portals'] }
           }),
         }),
       {
-        onSuccess: ({ data: role }) => router.push(`/admin/roles/${role.id}?tab=modules`),
+        onSuccess: ({ data: role }) => router.push(`${pageBase}/${role.id}?tab=modules`),
         refresh: false,
       },
     );

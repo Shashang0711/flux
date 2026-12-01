@@ -15,7 +15,7 @@ export default async function RegisterBatchPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('sample.register');
+  const { allowed } = await sessionWithPermission('batches.create');
   if (!allowed) return <Forbidden />;
   const kits = readParams(await searchParams, ['kits'] as const).kits ?? '';
   let draft: RegistrationDraftDto | null = null;

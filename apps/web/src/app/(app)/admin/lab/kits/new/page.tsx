@@ -8,7 +8,7 @@ import { KitForm } from '../../kit-forms';
 export const metadata: Metadata = { title: 'New kit · FLUX' };
 
 export default async function NewKitPage() {
-  const { allowed } = await sessionWithPermission('lab-setup.manage');
+  const { allowed } = await sessionWithPermission('kits.create');
   if (!allowed) return <Forbidden />;
   const { data: serviceTypes } =
     await loadOrNotFound<ServiceTypeSummaryDto[]>('/lab/service-types');

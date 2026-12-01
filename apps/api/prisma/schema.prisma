@@ -35,6 +35,7 @@ model Tenant {
 
   modules                                  TenantModule[]
   users                                    User[]
+  actingSessions                           Session[]
   roles                                    Role[]
   rolePortals                              RolePortal[]
   roleModules                              RoleModule[]
@@ -126,6 +127,10 @@ model User {
   isPlatformAdmin Boolean    @default(false) @map("is_platform_admin")
   /// Client portal user (M18): sees this client's records only; never has roles (trigger).
   clientId        String?    @map("client_id") @db.Uuid
+  /// The hidden "FLUX platform" user of a tenant (one per tenant). Platform admins working
+  /// inside the tenant act through it, so records they create have a user of that tenant.
+  /// It cannot sign in and is left out of user lists.
+  isPlatformProxy Boolean    @default(false) @map("is_platform_proxy")
   lastLoginAt     DateTime?  @map("last_login_at")
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
@@ -156,20 +161,24 @@ model User {
 
 /// Server-side session. The cookie carries a random token; only its SHA-256 hash is stored.
 model Session {
-  id         String    @id @default(uuid()) @db.Uuid
-  tokenHash  String    @unique @map("token_hash")
-  userId     String    @map("user_id") @db.Uuid
-  createdAt  DateTime  @default(now()) @map("created_at")
-  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  id             String    @id @default(uuid()) @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  userId         String    @map("user_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  lastSeenAt     DateTime  @default(now()) @map("last_seen_at")
   /// Absolute expiry; idle expiry is computed from lastSeenAt.
-  expiresAt  DateTime  @map("expires_at")
-  revokedAt  DateTime? @map("revoked_at")
-  ipAddress  String?   @map("ip_address")
-  userAgent  String?   @map("user_agent")
+  expiresAt      DateTime  @map("expires_at")
+  revokedAt      DateTime? @map("revoked_at")
+  ipAddress      String?   @map("ip_address")
+  userAgent      String?   @map("user_agent")
+  /// Platform admins only: the tenant they are working inside (null = platform administration).
+  actingTenantId String?   @map("acting_tenant_id") @db.Uuid
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actingTenant Tenant? @relation(fields: [actingTenantId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([actingTenantId])
   @@map("sessions")
 }
 
@@ -312,11 +321,40 @@ model AuditLog {
 // every tenant); rows with a tenant_id are that tenant's own items. List keys come from
 // REFERENCE_LISTS in @flux/shared, so new lists need no migration.
 
+/// A kind of dropdown value ("Masters": Status, Priority, Contact Type, ...). Managed by the
+/// super admin; only the system types are relied on by code.
+model MasterType {
+  id               String   @id @default(uuid()) @db.Uuid
+  /// The code, e.g. "contact-type"; stored on each value as list_key. Unique.
+  key              String   @unique
+  name             String
+  description      String?
+  /// Organisations see the type only with this module licensed; NULL = all organisations.
+  module           String?
+  usesCategories   Boolean  @default(false) @map("uses_categories")
+  supportsGrouping Boolean  @default(false) @map("supports_grouping")
+  /// Extra fields of each value: [{ key, label, type: boolean|text|select, options? }].
+  fields           Json     @default("[]")
+  isSystem         Boolean  @default(false) @map("is_system")
+  isActive         Boolean  @default(true) @map("is_active")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  items ReferenceItem[]
+
+  @@map("master_types")
+}
+
 model ReferenceItem {
   id          String   @id @default(uuid()) @db.Uuid
   /// NULL = FLUX default shared by every tenant.
   tenantId    String?  @map("tenant_id") @db.Uuid
   listKey     String   @map("list_key")
+  groupName   String?  @map("group_name")
+  category    String?
+  /// Values of the master type's extra fields, by field key.
+  attributes  Json     @default("{}")
   /// Unique per list and scope, case-insensitively (expression indexes in the migration).
   code        String
   name        String
@@ -328,6 +366,7 @@ model ReferenceItem {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   tenant              Tenant?                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  masterType          MasterType                 @relation(fields: [listKey], references: [key], onDelete: Restrict, onUpdate: Cascade)
   hiddenBy            ReferenceItemHidden[]
   vesselsByType       Vessel[]                   @relation("VesselType")
   vesselsByClass      Vessel[]                   @relation("VesselClass")

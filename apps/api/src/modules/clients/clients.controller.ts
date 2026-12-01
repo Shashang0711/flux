@@ -39,7 +39,7 @@ const uuid = (name: string) => Param(name, ParseUUIDPipe);
 /** Clients module: reads need client.view, changes need client.manage. */
 @Controller('clients')
 @RequireModule('clients')
-@RequirePermission('client.view')
+@RequirePermission('clients.view')
 export class ClientsController {
   constructor(private readonly clients: ClientsService) {}
 
@@ -52,7 +52,7 @@ export class ClientsController {
   }
 
   @Post()
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.create')
   create(
     @CurrentTenant() tenant: TenantContext,
     @body(createClientSchema) input: z.output<typeof createClientSchema>,
@@ -67,7 +67,7 @@ export class ClientsController {
   }
 
   @Patch(':id')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   update(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -78,7 +78,7 @@ export class ClientsController {
   }
 
   @Post(':id/addresses')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   addAddress(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -89,7 +89,7 @@ export class ClientsController {
   }
 
   @Patch(':id/addresses/:addressId')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   updateAddress(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -101,7 +101,7 @@ export class ClientsController {
   }
 
   @Delete(':id/addresses/:addressId')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   removeAddress(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -112,7 +112,7 @@ export class ClientsController {
   }
 
   @Post(':id/contacts')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   addContact(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -123,7 +123,7 @@ export class ClientsController {
   }
 
   @Patch(':id/contacts/:contactId')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   updateContact(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -135,7 +135,7 @@ export class ClientsController {
   }
 
   @Delete(':id/contacts/:contactId')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   removeContact(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -156,7 +156,7 @@ export class ClientsController {
 
   /** Billing Party Add. */
   @Post(':id/billing-parties')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   addBillingParty(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,
@@ -167,7 +167,7 @@ export class ClientsController {
   }
 
   @Patch(':id/billing-parties/:partyId')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   updateBillingParty(
     @CurrentTenant() tenant: TenantContext,
     @uuid('id') id: string,

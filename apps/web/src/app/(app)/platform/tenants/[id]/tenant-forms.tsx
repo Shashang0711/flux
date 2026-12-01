@@ -50,7 +50,7 @@ export function TenantModulesForm({ tenant }: { tenant: TenantDto }) {
           method: 'PUT',
           body: JSON.stringify({ modules }),
         }),
-      { success: 'Modules updated. Changes apply to the tenant’s users immediately.' },
+      { success: 'Modules updated. Changes apply to the organisation’s users immediately.' },
     );
   }
   return (
@@ -91,8 +91,8 @@ export function TenantStatusCard({ tenant }: { tenant: TenantDto }) {
       <h2 className="card-title">Access</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         {suspended
-          ? 'This tenant is suspended. Its users cannot sign in.'
-          : 'Suspending signs out every user of this tenant and blocks sign-in until reactivated.'}
+          ? 'This organisation is suspended. Its users cannot sign in.'
+          : 'Suspending signs out every user of this organisation and blocks sign-in until reactivated.'}
       </p>
       <FormStatus error={error} />
       <button
@@ -101,7 +101,7 @@ export function TenantStatusCard({ tenant }: { tenant: TenantDto }) {
         onClick={toggle}
         disabled={pending}
       >
-        {suspended ? 'Reactivate tenant' : 'Suspend tenant'}
+        {suspended ? 'Reactivate organisation' : 'Suspend organisation'}
       </button>
     </section>
   );

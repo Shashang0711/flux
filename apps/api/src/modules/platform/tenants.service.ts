@@ -8,7 +8,7 @@ import type {
   UpdateTenantRequest,
 } from '@flux/shared';
 import type { z } from 'zod';
-import type { createTenantSchema } from '@flux/shared';
+import { MODULES, type createTenantSchema } from '@flux/shared';
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated, toSkipTake } from '../../common/pagination/pagination';
 import { PrismaService } from '../../database/prisma.service';
@@ -66,6 +66,84 @@ export class TenantsService {
     const tenant = await this.prisma.tenant.findUnique({ where: { id }, include: WITH_MODULES });
     if (!tenant) throw AppException.notFound('Tenant', id);
     return toTenantDto(tenant);
+  }
+
+  /**
+   * Starts working inside the tenant with full access, in this session only. Recorded in the
+   * tenant's history.
+   */
+  async enter(id: string, sessionId: string, actor: AuthUser): Promise<TenantDto> {
+    const tenant = await this.get(id);
+    await this.sessions.setActingTenant(sessionId, id);
+    await recordAudit(this.prisma, {
+      tenantId: id,
+      actor,
+      action: 'tenant.entered',
+      entity: { type: 'tenant', id, label: tenant.name },
+    });
+    return tenant;
+  }
+
+  /**
+   * The lab's own organisation, which the super admin always works inside (there is no
+   * organisation switcher): the oldest organisation. If none exists yet it is created, named
+   * "Laboratory" with every module licensed (rename it under Tenants).
+   */
+  async enterDefault(sessionId: string, actor: AuthUser): Promise<TenantDto> {
+    const lab =
+      (await this.prisma.tenant.findFirst({
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+      })) ?? (await this.createLabOrganisation(actor));
+    return this.enter(lab.id, sessionId, actor);
+  }
+
+  /** The lab's organisation with its built-in Administrator role (users are added later). */
+  private async createLabOrganisation(actor: AuthUser): Promise<{ id: string }> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.tenant.create({
+          data: {
+            slug: 'laboratory',
+            name: 'Laboratory',
+            modules: { create: MODULES.map((m) => ({ moduleKey: m.key })) },
+          },
+        });
+        await tx.role.create({
+          data: {
+            tenantId: created.id,
+            name: 'Administrator',
+            description:
+              'Built-in role with full access to every module licensed to the organisation',
+            defaultPortal: 'ADMIN',
+            isSystem: true,
+          },
+        });
+        await recordAudit(tx, {
+          tenantId: created.id,
+          actor,
+          action: 'tenant.created',
+          entity: { type: 'tenant', id: created.id, label: created.name },
+          changes: compactChanges({
+            ...fieldChanges(null, created, ['name', 'slug']),
+            modules: listChange(
+              [],
+              MODULES.map((m) => m.key),
+            ),
+          }),
+        });
+        return { id: created.id };
+      });
+    } catch (error) {
+      // Two first requests at once: the other one created it.
+      if (uniqueTarget(error)) {
+        return this.prisma.tenant.findFirstOrThrow({
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true },
+        });
+      }
+      throw error;
+    }
   }
 
   /** Creates the tenant, its licensed modules and its first administrator in one transaction. */

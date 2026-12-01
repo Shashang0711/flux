@@ -27,7 +27,13 @@ import type { z } from 'zod';
 import { Paginated, pageQuerySchema } from '../../common/pagination/pagination';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
-import { CurrentTenant, CurrentUser, RequireModule, RequirePermission } from '../auth/decorators';
+import {
+  CurrentTenant,
+  CurrentUser,
+  RequireModule,
+  RequireAnyPermission,
+  RequirePermission,
+} from '../auth/decorators';
 import { LabReportsService } from './lab-reports.service';
 
 type Out<T extends z.ZodType> = z.output<T>;
@@ -37,7 +43,7 @@ const listQuery = pageQuerySchema.extend(labReportListQuerySchema.shape);
 /** Reports module: lab reports. Reading needs report.view, uploading report.upload. */
 @Controller('lab-reports')
 @RequireModule('reports')
-@RequirePermission('report.view')
+@RequireAnyPermission('lab-reports.view', 'report-review.view', 'publish.view')
 export class LabReportsController {
   constructor(private readonly reports: LabReportsService) {}
 
@@ -56,7 +62,7 @@ export class LabReportsController {
 
   /** Uploading a report submits it for Admin review. */
   @Post()
-  @RequirePermission('report.upload')
+  @RequirePermission('lab-reports.create')
   create(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -66,7 +72,7 @@ export class LabReportsController {
   }
 
   @Post(':id/versions')
-  @RequirePermission('report.upload')
+  @RequirePermission('lab-reports.edit')
   addVersion(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -80,7 +86,7 @@ export class LabReportsController {
 
   /** Back to the lab for correction; the comment says what to correct. */
   @Post(':id/reject')
-  @RequirePermission('report.review')
+  @RequirePermission('report-review.approve')
   reject(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -92,7 +98,7 @@ export class LabReportsController {
 
   /** Only reports marked ready appear on the Publish page (M16). */
   @Post(':id/ready-to-publish')
-  @RequirePermission('report.review')
+  @RequirePermission('report-review.approve')
   readyToPublish(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -103,7 +109,7 @@ export class LabReportsController {
   }
 
   @Post(':id/reopen-review')
-  @RequirePermission('report.review')
+  @RequirePermission('report-review.approve')
   reopenReview(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -117,7 +123,7 @@ export class LabReportsController {
 
   /** Releases the final report (PDF), turns the samples green and sends the notifications. */
   @Post(':id/publish')
-  @RequirePermission('report.publish')
+  @RequirePermission('publish.publish')
   publish(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -138,7 +144,7 @@ export class LabReportsController {
   }
 
   @Post(':id/notifications/retry')
-  @RequirePermission('report.publish')
+  @RequirePermission('publish.publish')
   retry(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,

@@ -7,6 +7,7 @@ import {
   CLIENT_USERS_KEY,
   IS_PUBLIC_KEY,
   REQUIRED_MODULE_KEY,
+  REQUIRED_ANY_PERMISSION_KEY,
   REQUIRED_PERMISSIONS_KEY,
   REQUIRES_PLATFORM_ADMIN_KEY,
 } from './decorators';
@@ -60,6 +61,10 @@ export class AuthGuard implements CanActivate {
     }
     const required = meta<PermissionKey[] | undefined>(REQUIRED_PERMISSIONS_KEY);
     if (required && !required.every((p) => user.access.permissions.includes(p))) {
+      throw AppException.forbidden();
+    }
+    const anyOf = meta<PermissionKey[] | undefined>(REQUIRED_ANY_PERMISSION_KEY);
+    if (anyOf && !anyOf.some((p) => user.access.permissions.includes(p))) {
       throw AppException.forbidden();
     }
     return true;
