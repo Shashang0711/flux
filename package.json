@@ -19,8 +19,6 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
-    "test:e2e": "npm run test:e2e -w @flux/api",
     "db:migrate": "npm run prisma:migrate -w @flux/api",
     "db:seed": "npm run prisma:seed -w @flux/api"
   },

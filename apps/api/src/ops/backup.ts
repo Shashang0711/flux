@@ -16,8 +16,8 @@ import type { FileStorage } from '../modules/files/storage';
  *
  * pg_dump/pg_restore must have the same major version as the server (a newer pg_restore emits
  * settings an older server rejects). Override the commands with PG_DUMP_COMMAND and
- * PG_RESTORE_COMMAND, e.g. `docker run -i --rm --network host -e PGPASSWORD postgres:16-alpine
- * pg_dump`. Data goes through stdin/stdout and the password through PGPASSWORD, never argv.
+ * PG_RESTORE_COMMAND, e.g. `/usr/lib/postgresql/16/bin/pg_dump`. Data goes through stdin/stdout
+ * and the password through PGPASSWORD, never argv.
  */
 
 export const BACKUP_FORMAT = 'flux-backup/1';
