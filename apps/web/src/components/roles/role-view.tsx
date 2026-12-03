@@ -2,8 +2,11 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { RoleDto, RoleUserDto } from '@flux/shared';
 import { ActiveBadge, Badge } from '@/components/badges';
+import { DetailList, DetailsCard } from '@/components/detail-list';
+import { Drawer } from '@/components/drawer';
+import { GrantList } from '@/components/grant-list';
 import { PageHeader } from '@/components/page-header';
-import type { AccessCatalogue } from './catalogue';
+import { modulesForRole, type AccessCatalogue } from './catalogue';
 import {
   AssignedUsers,
   GeneralForm,
@@ -59,6 +62,7 @@ export function RoleView({
   assigned?: RoleUserDto[];
 }) {
   const disabled = !editable || role.isSystem;
+  const modules = tab === 'modules' ? modulesForRole(catalogue, role) : [];
   return (
     <>
       <PageHeader
@@ -92,24 +96,114 @@ export function RoleView({
           </Link>
         ))}
       </nav>
-      <section className="card">
-        {tab === 'general' && <GeneralForm role={role} disabled={disabled} apiBase={apiBase} />}
-        {tab === 'portals' && (
-          <PortalsForm role={role} catalogue={catalogue} disabled={disabled} apiBase={apiBase} />
-        )}
-        {tab === 'modules' && (
-          <ModulesForm role={role} catalogue={catalogue} disabled={disabled} apiBase={apiBase} />
-        )}
-        {tab === 'permissions' && (
+      {tab === 'general' && (
+        <DetailsCard
+          title="General"
+          edit={
+            !disabled && (
+              <Drawer title={`Edit ${role.name}`} label="Edit" icon="edit">
+                <GeneralForm
+                  role={role}
+                  portals={catalogue.portals}
+                  disabled={false}
+                  apiBase={apiBase}
+                />
+              </Drawer>
+            )
+          }
+        >
+          <DetailList
+            items={[
+              { label: 'Role name', value: role.name },
+              {
+                label: 'Default portal',
+                value:
+                  catalogue.portals.find((p) => p.key === role.defaultPortal)?.name ??
+                  role.defaultPortal,
+              },
+              {
+                label: 'Status',
+                value: role.isActive ? 'Active' : 'Inactive (grants nothing to its users)',
+              },
+              { label: 'Description', value: role.description, wide: true },
+            ]}
+          />
+        </DetailsCard>
+      )}
+      {tab === 'portals' && (
+        <DetailsCard
+          title="Portal access"
+          edit={
+            !disabled && (
+              <Drawer title="Portal access" description={role.name} label="Edit" icon="edit">
+                <PortalsForm role={role} catalogue={catalogue} disabled={false} apiBase={apiBase} />
+              </Drawer>
+            )
+          }
+        >
+          <GrantList
+            items={catalogue.portals.map((p) => ({
+              key: p.key,
+              name: p.key === role.defaultPortal ? `${p.name} (default)` : p.name,
+              granted: role.portals.includes(p.key),
+            }))}
+          />
+        </DetailsCard>
+      )}
+      {tab === 'modules' && (
+        <DetailsCard
+          title="Module access"
+          edit={
+            !disabled &&
+            modules.length > 0 && (
+              <Drawer title="Module access" description={role.name} label="Edit" icon="edit">
+                <ModulesForm
+                  role={role}
+                  modules={modules}
+                  preservedModules={catalogue.modules
+                    .filter(
+                      ({ key }) =>
+                        role.modules.includes(key) && !modules.some((module) => module.key === key),
+                    )
+                    .map(({ key }) => key)}
+                  disabled={false}
+                  apiBase={apiBase}
+                />
+              </Drawer>
+            )
+          }
+        >
+          {modules.length > 0 ? (
+            <GrantList
+              items={modules.map((m) => ({
+                key: m.key,
+                name: m.name,
+                description: m.description,
+                granted: role.modules.includes(m.key),
+              }))}
+            />
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>
+              No licensed modules are available for this role’s saved portals.
+            </p>
+          )}
+        </DetailsCard>
+      )}
+      {tab === 'permissions' && (
+        <section className="card">
           <PermissionsForm
             role={role}
             catalogue={catalogue}
             disabled={disabled}
             apiBase={apiBase}
           />
-        )}
-        {tab === 'users' && <AssignedUsers assigned={assigned} />}
-      </section>
+        </section>
+      )}
+      {tab === 'users' && (
+        <section className="card">
+          <AssignedUsers assigned={assigned} />
+        </section>
+      )}
     </>
   );
 }

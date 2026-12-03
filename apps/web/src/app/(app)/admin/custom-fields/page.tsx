@@ -49,7 +49,9 @@ export default async function CustomFieldsPage({
         tabs={entities}
       />
       <div className="stack">
-        <AddCustomField entity={entity.key} />
+        <div className="actions-row">
+          <AddCustomField entity={entity.key} />
+        </div>
         <CustomFieldList definitions={definitions} />
         <p className="muted" style={{ margin: 0 }}>
           A field’s key and type can’t change after it is created, so existing values stay valid.

@@ -3,10 +3,13 @@ import Link from 'next/link';
 import type { PageMeta, ReferenceItemDto, VesselSummaryDto } from '@flux/shared';
 import { StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { Pagination, readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
+import { loadVesselFormOptions, loadVesselLinkOptions } from './load-options';
+import { VesselForm } from './vessel-form';
 
 export const metadata: Metadata = { title: 'Vessels · FLUX' };
 
@@ -19,12 +22,21 @@ export default async function VesselsPage({
   if (!allowed) return <Forbidden />;
   const canManage = session.access.permissions.includes('vessels.create');
 
-  const params = readParams(await searchParams, ['q', 'status', 'vesselTypeId', 'page'] as const);
+  const params = readParams(await searchParams, [
+    'q',
+    'status',
+    'vesselTypeId',
+    'page',
+    'new',
+  ] as const);
+  const { new: openNew, ...filters } = params;
   const query = new URLSearchParams({ pageSize: '20' });
-  Object.entries(params).forEach(([key, value]) => value && query.set(key, value));
-  const [{ data: vessels, meta }, { data: types }] = await Promise.all([
+  Object.entries(filters).forEach(([key, value]) => value && query.set(key, value));
+  const [{ data: vessels, meta }, { data: types }, formOptions, linkOptions] = await Promise.all([
     loadOrNotFound<VesselSummaryDto[]>(`/vessels?${query}`),
     loadOrNotFound<ReferenceItemDto[]>('/reference-data/vessel-type'),
+    canManage ? loadVesselFormOptions() : null,
+    canManage ? loadVesselLinkOptions(session) : null,
   ]);
 
   return (
@@ -33,10 +45,19 @@ export default async function VesselsPage({
         title="Vessels"
         description="Vessel master records. Each physical ship is registered once."
         actions={
-          canManage && (
-            <Link className="btn btn-primary" href="/admin/vessels/new">
-              New vessel
-            </Link>
+          formOptions && (
+            <Drawer
+              title="New vessel"
+              description="A vessel code (VS-00001, …) is assigned automatically. You can link it to a client and fleet now, or later."
+              label="New vessel"
+              buttonClassName="btn btn-primary"
+              icon="plus"
+              size="lg"
+              defaultOpen={openNew === '1'}
+              clearParamOnClose="new"
+            >
+              <VesselForm options={formOptions} linkOptions={linkOptions} />
+            </Drawer>
           )
         }
       />

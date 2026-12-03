@@ -1,6 +1,8 @@
 'use client';
 
 import { EditDialog } from '@/components/edit-dialog';
+import { DetailList, DetailsCard, customFieldDetails } from '@/components/detail-list';
+import { Drawer } from '@/components/drawer';
 import type { FormEvent, ReactNode } from 'react';
 import {
   ADDRESS_TYPES,
@@ -134,6 +136,32 @@ function Editor({
 
 // ─── Overview ───────────────────────────────────────────────────────────────
 
+/** Company details as a form (in the Overview's "Edit" drawer). */
+function CompanyDetailsForm({
+  client,
+  customFields,
+}: {
+  client: ClientDto;
+  customFields: CustomFieldDefinitionDto[];
+}) {
+  const details = useMutation();
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const payload = clientPayload(new FormData(event.currentTarget), customFields);
+    await details.run(
+      () => apiFetch(`/clients/${client.id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+      { success: 'Company details saved' },
+    );
+  }
+  return (
+    <form className="form" onSubmit={onSubmit} noValidate>
+      <ClientFields client={client} fields={details.fields} customFields={customFields} />
+      <FormStatus error={details.error} fields={details.fields} />
+      <SubmitRow pending={details.pending} />
+    </form>
+  );
+}
+
 export function Overview({
   client,
   canManage,
@@ -143,32 +171,43 @@ export function Overview({
   canManage: boolean;
   customFields: CustomFieldDefinitionDto[];
 }) {
-  const details = useMutation();
   const status = useMutation();
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const payload = clientPayload(new FormData(event.currentTarget), customFields);
-    await details.run(
-      () => apiFetch(`/clients/${client.id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
-      { success: 'Saved.' },
-    );
-  }
   const active = client.status === 'ACTIVE';
   return (
     <>
-      <section className="card">
-        <h2 className="card-title">Company details</h2>
-        <form className="form" onSubmit={onSubmit} noValidate>
-          <ClientFields
-            client={client}
-            fields={details.fields}
-            disabled={!canManage}
-            customFields={customFields}
-          />
-          <FormStatus error={details.error} fields={details.fields} success={details.success} />
-          {canManage && <SubmitRow pending={details.pending} />}
-        </form>
-      </section>
+      <DetailsCard
+        title="Company details"
+        edit={
+          canManage && (
+            <Drawer title="Edit company details" label="Edit" icon="edit" size="lg">
+              <CompanyDetailsForm client={client} customFields={customFields} />
+            </Drawer>
+          )
+        }
+      >
+        <DetailList
+          items={[
+            { label: 'Company name', value: client.name },
+            { label: 'Trading name', value: client.tradingName },
+            {
+              label: 'Email',
+              value: client.email && <a href={`mailto:${client.email}`}>{client.email}</a>,
+            },
+            { label: 'Phone', value: client.phone },
+            {
+              label: 'Website',
+              value: client.website && (
+                <a href={client.website} target="_blank" rel="noreferrer">
+                  {client.website}
+                </a>
+              ),
+            },
+            { label: 'Tax / VAT number', value: client.taxNumber },
+            ...customFieldDetails(customFields, client.customFields),
+            { label: 'Notes', value: client.notes, wide: true },
+          ]}
+        />
+      </DetailsCard>
       {canManage && (
         <section className="card">
           <h2 className="card-title">Status</h2>
@@ -274,6 +313,18 @@ export function Addresses({ client, canManage }: { client: ClientDto; canManage:
   const remove = useMutation();
   return (
     <div className="stack">
+      {canManage && (
+        <div className="actions-row">
+          <Drawer
+            title="Add address"
+            label="Add address"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <AddressForm clientId={client.id} />
+          </Drawer>
+        </div>
+      )}
       {client.addresses.length === 0 && <p className="card muted">No addresses yet.</p>}
       {client.addresses.map((address) => (
         <section key={address.id} className="card">
@@ -321,12 +372,6 @@ export function Addresses({ client, canManage }: { client: ClientDto; canManage:
         </section>
       ))}
       <FormStatus error={remove.error} />
-      {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add address</h2>
-          <AddressForm clientId={client.id} />
-        </section>
-      )}
     </div>
   );
 }
@@ -411,6 +456,18 @@ export function Contacts({ client, canManage }: { client: ClientDto; canManage: 
   const remove = useMutation();
   return (
     <div className="stack">
+      {canManage && (
+        <div className="actions-row">
+          <Drawer
+            title="Add contact"
+            label="Add contact"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <ContactForm clientId={client.id} />
+          </Drawer>
+        </div>
+      )}
       <DataTable
         label="Contacts"
         rows={client.contacts}
@@ -462,12 +519,6 @@ export function Contacts({ client, canManage }: { client: ClientDto; canManage: 
         ]}
       />
       <FormStatus error={remove.error} />
-      {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add contact</h2>
-          <ContactForm clientId={client.id} />
-        </section>
-      )}
     </div>
   );
 }
@@ -560,6 +611,18 @@ function BillingPartyForm({ clientId, party }: { clientId: string; party?: Billi
 export function BillingParties({ client, canManage }: { client: ClientDto; canManage: boolean }) {
   return (
     <div className="stack">
+      {canManage && (
+        <div className="actions-row">
+          <Drawer
+            title="Add billing party"
+            label="Add billing party"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <BillingPartyForm clientId={client.id} />
+          </Drawer>
+        </div>
+      )}
       <DataTable
         label="Billing parties"
         rows={client.billingParties}
@@ -600,12 +663,6 @@ export function BillingParties({ client, canManage }: { client: ClientDto; canMa
             : []),
         ]}
       />
-      {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add billing party</h2>
-          <BillingPartyForm clientId={client.id} />
-        </section>
-      )}
     </div>
   );
 }

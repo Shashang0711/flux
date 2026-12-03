@@ -12,6 +12,7 @@ import {
 } from '@flux/shared';
 import { Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import {
@@ -58,16 +59,11 @@ function PartyDetails({ party }: { party: BillingPartyDto }) {
 
 // ─── Billing ────────────────────────────────────────────────────────────────
 
-export function VesselBilling({
-  settings,
-  canManage,
-}: {
-  settings: VesselLinkSettingsDto;
-  canManage: boolean;
-}) {
+/** Which billing party this vessel's work is invoiced to (in the Billing tab's drawer). */
+function BillingOverrideForm({ settings }: { settings: VesselLinkSettingsDto }) {
   const { billing, billingParties, relationship } = settings;
   const client = relationship.client;
-  const { pending, error, fields, success, run } = useMutation();
+  const { pending, error, fields, run } = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const id = String(new FormData(event.currentTarget).get('billingPartyId') ?? '');
@@ -77,9 +73,53 @@ export function VesselBilling({
           method: 'PUT',
           body: JSON.stringify({ billingPartyId: id || null }),
         }),
-      { success: 'Saved.' },
+      { success: 'Billing party saved' },
     );
   }
+  return (
+    <form className="form" onSubmit={onSubmit} noValidate>
+      <Field
+        label="Invoice this vessel’s work to"
+        htmlFor="billingPartyId"
+        hint={`Parties are managed on ${client.name}’s Billing Parties tab.`}
+        error={fields.billingPartyId}
+      >
+        <select
+          className="select"
+          id="billingPartyId"
+          name="billingPartyId"
+          defaultValue={billing.override?.isActive ? billing.override.id : ''}
+        >
+          <option value="">
+            Client default{billing.clientDefault ? ` (${billing.clientDefault.name})` : ''}
+          </option>
+          {billingParties.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+              {p.isDefault ? ' — client default' : ''}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <FormStatus error={error} fields={fields} />
+      <div className="form-actions">
+        <button className="btn btn-primary" type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function VesselBilling({
+  settings,
+  canManage,
+}: {
+  settings: VesselLinkSettingsDto;
+  canManage: boolean;
+}) {
+  const { billing, relationship } = settings;
+  const client = relationship.client;
   const editable = canManage && settings.editable;
   return (
     <div className="stack">
@@ -90,11 +130,23 @@ export function VesselBilling({
         </p>
       )}
       <section className="card">
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-          <h2 className="card-title" style={{ margin: 0 }}>
-            Invoiced to
-          </h2>
-          {billing.effective && <SourceBadge source={billing.source} />}
+        <div className="section-head">
+          <span className="row">
+            <h2 className="card-title" style={{ margin: 0 }}>
+              Invoiced to
+            </h2>
+            {billing.effective && <SourceBadge source={billing.source} />}
+          </span>
+          {editable && (
+            <Drawer
+              title="Billing for this vessel"
+              description={`Linked through ${client.name}`}
+              label="Change"
+              icon="edit"
+            >
+              <BillingOverrideForm settings={settings} />
+            </Drawer>
+          )}
         </div>
         {billing.effective ? (
           <PartyDetails party={billing.effective} />
@@ -105,42 +157,6 @@ export function VesselBilling({
           </p>
         )}
       </section>
-      {editable && (
-        <section className="card">
-          <h2 className="card-title">Billing for this vessel</h2>
-          <form className="form" onSubmit={onSubmit} noValidate>
-            <Field
-              label="Invoice this vessel’s work to"
-              htmlFor="billingPartyId"
-              hint={`Parties are managed on ${client.name}’s Billing Parties tab.`}
-              error={fields.billingPartyId}
-            >
-              <select
-                className="select"
-                id="billingPartyId"
-                name="billingPartyId"
-                defaultValue={billing.override?.isActive ? billing.override.id : ''}
-              >
-                <option value="">
-                  Client default{billing.clientDefault ? ` (${billing.clientDefault.name})` : ''}
-                </option>
-                {billingParties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.isDefault ? ' — client default' : ''}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <FormStatus error={error} fields={fields} success={success} />
-            <div className="form-actions">
-              <button className="btn btn-primary" type="submit" disabled={pending}>
-                {pending ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
     </div>
   );
 }
@@ -217,6 +233,18 @@ export function VesselContacts({
   const remove = useMutation();
   return (
     <div className="stack">
+      {editable && (
+        <div className="actions-row">
+          <Drawer
+            title="Add a vessel contact"
+            label="Add contact"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <VesselContactForm relationshipId={relationship.id} />
+          </Drawer>
+        </div>
+      )}
       <section className="stack">
         <div>
           <h2 className="card-title" style={{ marginBottom: 4 }}>
@@ -267,12 +295,6 @@ export function VesselContacts({
           ]}
         />
         <FormStatus error={remove.error} />
-        {editable && (
-          <section className="card">
-            <h2 className="card-title">Add a vessel contact</h2>
-            <VesselContactForm relationshipId={relationship.id} />
-          </section>
-        )}
       </section>
 
       <section className="stack">

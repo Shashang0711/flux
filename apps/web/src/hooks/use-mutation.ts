@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import type { ErrorBody } from '@flux/shared';
+import { useDrawer } from '@/components/drawer';
+import { toast } from '@/components/toaster';
 import { ApiError } from '@/lib/api';
 import { errorMessage, fieldErrors } from '@/lib/form-errors';
 
@@ -28,22 +30,33 @@ const IDLE: MutationState = {
 
 /**
  * Runs an API call from a form or button, tracks pending/error state and refreshes the
- * server-rendered page afterwards so it shows fresh data.
+ * server-rendered page afterwards so it shows fresh data. Inside a drawer, a success closes the
+ * drawer and confirms with a toast (keepOpen: true opts out).
  */
 export function useMutation() {
   const router = useRouter();
+  const drawer = useDrawer();
   const [state, setState] = useState<MutationState>(IDLE);
 
   const run = useCallback(
     async <T>(
       action: () => Promise<T>,
-      options: { success?: string; onSuccess?: (result: T) => void; refresh?: boolean } = {},
+      options: {
+        success?: string;
+        onSuccess?: (result: T) => void;
+        refresh?: boolean;
+        keepOpen?: boolean;
+      } = {},
     ): Promise<T | undefined> => {
       setState({ ...IDLE, pending: true });
       try {
         const result = await action();
         setState({ ...IDLE, success: options.success ?? null });
         options.onSuccess?.(result);
+        if (drawer && !options.keepOpen) {
+          drawer.close();
+          toast(options.success ?? 'Saved');
+        }
         if (options.refresh !== false) router.refresh();
         return result;
       } catch (err) {
@@ -56,7 +69,7 @@ export function useMutation() {
         return undefined;
       }
     },
-    [router],
+    [router, drawer],
   );
 
   return { ...state, run };

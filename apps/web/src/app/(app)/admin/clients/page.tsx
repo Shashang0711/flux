@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ClientSummaryDto, PageMeta } from '@flux/shared';
+import type { ClientSummaryDto, CustomFieldDefinitionDto, PageMeta } from '@flux/shared';
 import { StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { Pagination, readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
+import { NewClientForm } from './new/new-client-form';
 
 export const metadata: Metadata = { title: 'Clients · FLUX' };
 
@@ -19,10 +21,18 @@ export default async function ClientsPage({
   if (!allowed) return <Forbidden />;
   const canManage = session.access.permissions.includes('clients.create');
 
-  const params = readParams(await searchParams, ['q', 'status', 'page'] as const);
+  const params = readParams(await searchParams, ['q', 'status', 'page', 'new'] as const);
+  const { new: openNew, ...filters } = params;
   const query = new URLSearchParams({ pageSize: '20' });
-  Object.entries(params).forEach(([key, value]) => value && query.set(key, value));
-  const { data: clients, meta } = await loadOrNotFound<ClientSummaryDto[]>(`/clients?${query}`);
+  Object.entries(filters).forEach(([key, value]) => value && query.set(key, value));
+  const [{ data: clients, meta }, customFields] = await Promise.all([
+    loadOrNotFound<ClientSummaryDto[]>(`/clients?${query}`),
+    canManage
+      ? loadOrNotFound<CustomFieldDefinitionDto[]>('/custom-fields?entity=client').then(
+          (r) => r.data,
+        )
+      : [],
+  ]);
 
   return (
     <>
@@ -31,9 +41,18 @@ export default async function ClientsPage({
         description="Companies you test for, with their addresses, contacts and billing parties."
         actions={
           canManage && (
-            <Link className="btn btn-primary" href="/admin/clients/new">
-              New client
-            </Link>
+            <Drawer
+              title="New client"
+              description="A client ID (CL-00001, …) is assigned automatically. Add addresses, contacts and billing parties next."
+              label="New client"
+              buttonClassName="btn btn-primary"
+              icon="plus"
+              size="lg"
+              defaultOpen={openNew === '1'}
+              clearParamOnClose="new"
+            >
+              <NewClientForm customFields={customFields} />
+            </Drawer>
           )
         }
       />

@@ -1,10 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import {
   PERMISSION_ACTIONS,
   PERMISSION_MENUS,
+  PORTALS,
+  type ModuleDefinition,
+  type ModuleKey,
   type PermissionMenu,
   type RoleDto,
   type RoleUserDto,
@@ -12,6 +15,7 @@ import {
 import { Field, FormStatus } from '@/components/field';
 import { StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 import type { AccessCatalogue } from './catalogue';
@@ -38,14 +42,16 @@ function SaveButton({ pending, label = 'Save' }: { pending: boolean; label?: str
 
 export function GeneralForm({
   role,
+  portals,
   disabled,
   apiBase,
-}: RoleApi & { role: RoleDto; disabled: boolean }) {
+}: RoleApi & { role: RoleDto; portals: AccessCatalogue['portals']; disabled: boolean }) {
   const { pending, error, fields, success, run } = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const description = String(data.get('description') ?? '').trim();
+    const defaultPortal = data.get('defaultPortal');
     await run(
       () =>
         apiFetch(`${apiBase}/${role.id}`, {
@@ -53,7 +59,7 @@ export function GeneralForm({
           body: JSON.stringify({
             name: data.get('name'),
             description: description || null,
-            defaultPortal: data.get('defaultPortal'),
+            ...(defaultPortal !== role.defaultPortal && { defaultPortal }),
             isActive: data.get('isActive') === 'on',
           }),
         }),
@@ -85,7 +91,7 @@ export function GeneralForm({
       <Field
         label="Default portal"
         htmlFor="defaultPortal"
-        hint="Must be one of the role’s portals (Portal Access tab)"
+        hint="Saving adds the selected portal to this role’s Portal Access if needed."
         error={fields.defaultPortal}
       >
         <select
@@ -95,9 +101,16 @@ export function GeneralForm({
           defaultValue={role.defaultPortal}
           disabled={disabled}
         >
-          {role.portals.map((key) => (
-            <option key={key} value={key}>
-              {key.charAt(0) + key.slice(1).toLowerCase()}
+          {!portals.some((portal) => portal.key === role.defaultPortal) && (
+            <option value={role.defaultPortal}>
+              {PORTALS.find((portal) => portal.key === role.defaultPortal)?.name ??
+                role.defaultPortal}{' '}
+              (unavailable)
+            </option>
+          )}
+          {portals.map((portal) => (
+            <option key={portal.key} value={portal.key}>
+              {portal.name}
             </option>
           ))}
         </select>
@@ -182,12 +195,14 @@ export function PortalsForm({
 
 export function ModulesForm({
   role,
-  catalogue,
+  modules,
+  preservedModules,
   disabled,
   apiBase,
 }: RoleApi & {
   role: RoleDto;
-  catalogue: AccessCatalogue;
+  modules: ModuleDefinition[];
+  preservedModules: ModuleKey[];
   disabled: boolean;
 }) {
   const { pending, error, success, onSubmit } = useListSave(
@@ -201,7 +216,10 @@ export function ModulesForm({
       <p className="muted" style={{ margin: 0 }}>
         Modules this role can open. Removing a module also removes its permissions from the role.
       </p>
-      {catalogue.modules.map((module) => (
+      {preservedModules.map((key) => (
+        <input key={key} type="hidden" name="modules" value={key} />
+      ))}
+      {modules.map((module) => (
         <label key={module.key} className="check">
           <input
             type="checkbox"
@@ -260,26 +278,34 @@ export function PermissionsForm({
     PERMISSION_MENUS.filter(
       (m) => m.module === module && m.actions.some((a) => offered.has(`${m.key}.${a}`)),
     );
-  const modules = catalogue.modules.filter((m) => menusOf(m.key).length > 0);
+  const modules = catalogue.modules.filter(
+    (module) => role.modules.includes(module.key) && menusOf(module.key).length > 0,
+  );
   const granted = new Set<string>(role.permissions);
+
+  if (modules.length === 0) {
+    return (
+      <p className="muted" style={{ margin: 0 }}>
+        {role.modules.length === 0
+          ? 'Save at least one module in Module Access to configure its permissions.'
+          : 'There are no permissions available for the modules enabled for this role.'}
+      </p>
+    );
+  }
+
   return (
     <form onSubmit={onSubmit} onChange={syncMenuRow}>
       <p className="muted" style={{ marginTop: 0 }}>
-        What this role can do on each menu. Any action also gives View. A module must be enabled in
-        Module Access first.
+        Any action also gives View for that menu.
       </p>
       {modules.map((module) => {
-        const enabled = role.modules.includes(module.key);
         const menus = menusOf(module.key);
         const actions = PERMISSION_ACTIONS.filter((a) =>
           menus.some((m) => (m.actions as readonly string[]).includes(a.key)),
         );
         return (
           <fieldset key={module.key} className={styles.permissionGroup}>
-            <legend>
-              {module.name}
-              {!enabled && <span className="muted"> · module not enabled for this role</span>}
-            </legend>
+            <legend>{module.name}</legend>
             <div className={styles.matrixWrap}>
               <table className={styles.matrix}>
                 <thead>
@@ -315,7 +341,7 @@ export function PermissionsForm({
                               aria-label={`${menu.name}: ${a.name}`}
                               title={hint}
                               defaultChecked={granted.has(key)}
-                              disabled={disabled || !enabled}
+                              disabled={disabled}
                             />
                           </td>
                         );
@@ -363,9 +389,22 @@ export function CloneRoleButton({
   /** Page path of the roles list; the clone opens at `${pageBase}/<id>`. */
   pageBase: string;
 }) {
+  return (
+    <Drawer title={`Clone “${role.name}”`} label="Clone role" icon="plus">
+      <CloneRoleForm role={role} apiBase={apiBase} pageBase={pageBase} />
+    </Drawer>
+  );
+}
+
+function CloneRoleForm({
+  role,
+  apiBase,
+  pageBase,
+}: RoleApi & {
+  role: RoleDto;
+  pageBase: string;
+}) {
   const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
   const { pending, error, fields, run } = useMutation();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -383,73 +422,44 @@ export function CloneRoleButton({
           }),
         }),
       {
-        onSuccess: ({ data: clone }) => {
-          dialog.current?.close();
-          router.push(`${pageBase}/${clone.id}`);
-        },
+        success: 'Role cloned',
+        onSuccess: ({ data: clone }) => router.push(`${pageBase}/${clone.id}`),
         refresh: false,
       },
     );
   }
 
   return (
-    <>
-      <button
-        type="button"
-        className="btn"
-        onClick={() => {
-          setOpen(true);
-          dialog.current?.showModal();
-        }}
-      >
-        Clone role
-      </button>
-      <dialog
-        ref={dialog}
-        className={styles.dialog}
-        onClose={() => setOpen(false)}
-        aria-labelledby="clone-title"
-      >
-        {open && (
-          <form className="form" onSubmit={onSubmit} noValidate>
-            <h2 id="clone-title" className="card-title" style={{ margin: 0 }}>
-              Clone “{role.name}”
-            </h2>
-            <Field label="New role name" htmlFor="clone-name" error={fields.name}>
-              <input
-                className="input"
-                id="clone-name"
-                name="name"
-                defaultValue={`${role.name} (copy)`}
-                required
-              />
-            </Field>
-            <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
-              <legend className="field-label" style={{ marginBottom: 8 }}>
-                Copy
-              </legend>
-              <label className="check">
-                <input type="checkbox" name="copyPortals" defaultChecked /> Portal access
-              </label>
-              <label className="check">
-                <input type="checkbox" name="copyModules" defaultChecked /> Module access
-              </label>
-              <label className="check">
-                <input type="checkbox" name="copyPermissions" defaultChecked /> Role permissions
-              </label>
-            </fieldset>
-            <FormStatus error={error} fields={fields} />
-            <div className="form-actions">
-              <button className="btn btn-primary" type="submit" disabled={pending}>
-                {pending ? 'Cloning…' : 'Clone'}
-              </button>
-              <button className="btn" type="button" onClick={() => dialog.current?.close()}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-      </dialog>
-    </>
+    <form className="form" onSubmit={onSubmit} noValidate>
+      <Field label="New role name" htmlFor="clone-name" error={fields.name}>
+        <input
+          className="input"
+          id="clone-name"
+          name="name"
+          defaultValue={`${role.name} (copy)`}
+          required
+        />
+      </Field>
+      <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+        <legend className="field-label" style={{ marginBottom: 8 }}>
+          Copy
+        </legend>
+        <label className="check">
+          <input type="checkbox" name="copyPortals" defaultChecked /> Portal access
+        </label>
+        <label className="check">
+          <input type="checkbox" name="copyModules" defaultChecked /> Module access
+        </label>
+        <label className="check">
+          <input type="checkbox" name="copyPermissions" defaultChecked /> Role permissions
+        </label>
+      </fieldset>
+      <FormStatus error={error} fields={fields} />
+      <div className="form-actions">
+        <button className="btn btn-primary" type="submit" disabled={pending}>
+          {pending ? 'Cloning…' : 'Clone'}
+        </button>
+      </div>
+    </form>
   );
 }

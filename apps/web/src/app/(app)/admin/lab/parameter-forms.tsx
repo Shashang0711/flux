@@ -10,6 +10,7 @@ import {
 } from '@flux/shared';
 import { Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -232,6 +233,18 @@ export function Parameters({
 }) {
   return (
     <div className="stack">
+      {canManage && (
+        <div className="actions-row">
+          <Drawer
+            title="Add a test parameter"
+            label="Add parameter"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <ParameterForm serviceType={serviceType} />
+          </Drawer>
+        </div>
+      )}
       <DataTable
         label="Test parameters"
         rows={serviceType.parameters}
@@ -279,12 +292,6 @@ export function Parameters({
             : []),
         ]}
       />
-      {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add a test parameter</h2>
-          <ParameterForm serviceType={serviceType} />
-        </section>
-      )}
     </div>
   );
 }

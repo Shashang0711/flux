@@ -12,6 +12,7 @@ import {
 } from '@flux/shared';
 import { Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -264,6 +265,8 @@ export function ReceiveKitForm({
           body: JSON.stringify(payload(values, new FormData(form))),
         }),
       {
+        // A receiving station: stay open for the next kit.
+        keepOpen: true,
         onSuccess: (res) => {
           setLast(res.data);
           (form.elements.namedItem('serialNumber') as HTMLInputElement).value = '';
@@ -277,54 +280,61 @@ export function ReceiveKitForm({
   if (options.kits.length === 0) {
     return (
       <p className="alert" style={{ margin: 0 }}>
-        No active kits are set up yet. Kits are defined under Lab setup → Kits.
+        No active kits are set up yet. Kits are defined under Masters → Kits.
       </p>
     );
   }
   return (
-    <section className="card">
-      <h2 className="card-title">Receive a kit</h2>
-      <form className="form" onSubmit={onSubmit} noValidate>
-        <Field
-          label="Serial number"
-          htmlFor="rk-serial"
-          hint="As printed on the kit; scan it or type it. Optional."
-          error={fields.serialNumber}
-        >
-          <input
-            ref={serial}
-            className="input"
-            id="rk-serial"
-            name="serialNumber"
-            autoComplete="off"
-            autoCapitalize="characters"
-            style={{ textTransform: 'uppercase' }}
-            autoFocus
+    <div className="actions-row">
+      <Drawer
+        title="Receive a kit"
+        description="Scan or type each kit; the form stays open for the next one."
+        label="Receive a kit"
+        buttonClassName="btn btn-primary"
+        icon="plus"
+      >
+        <form className="form" onSubmit={onSubmit} noValidate>
+          <Field
+            label="Serial number"
+            htmlFor="rk-serial"
+            hint="As printed on the kit; scan it or type it. Optional."
+            error={fields.serialNumber}
+          >
+            <input
+              ref={serial}
+              className="input"
+              id="rk-serial"
+              name="serialNumber"
+              autoComplete="off"
+              autoCapitalize="characters"
+              style={{ textTransform: 'uppercase' }}
+              autoFocus
+            />
+          </Field>
+          <KitFields
+            idPrefix="rk"
+            options={options}
+            values={values}
+            onChange={setValues}
+            fields={fields}
           />
-        </Field>
-        <KitFields
-          idPrefix="rk"
-          options={options}
-          values={values}
-          onChange={setValues}
-          fields={fields}
-        />
-        <ConditionFields idPrefix="rk" fields={fields} />
-        <FormStatus error={error} fields={fields} />
-        {last && !error && (
-          <p className="alert alert-success" role="status" style={{ margin: 0 }}>
-            Received {last.code}
-            {last.serialNumber ? ` (${last.serialNumber})` : ''} — {last.product.name}
-            {last.variant ? ` ${last.variant.name}` : ''}. Ready for the next kit.
-          </p>
-        )}
-        <div className="form-actions">
-          <button className="btn btn-primary" type="submit" disabled={pending}>
-            {pending ? 'Receiving…' : 'Receive kit'}
-          </button>
-        </div>
-      </form>
-    </section>
+          <ConditionFields idPrefix="rk" fields={fields} />
+          <FormStatus error={error} fields={fields} />
+          {last && !error && (
+            <p className="alert alert-success" role="status" style={{ margin: 0 }}>
+              Received {last.code}
+              {last.serialNumber ? ` (${last.serialNumber})` : ''} — {last.product.name}
+              {last.variant ? ` ${last.variant.name}` : ''}. Ready for the next kit.
+            </p>
+          )}
+          <div className="form-actions">
+            <button className="btn btn-primary" type="submit" disabled={pending}>
+              {pending ? 'Receiving…' : 'Receive kit'}
+            </button>
+          </div>
+        </form>
+      </Drawer>
+    </div>
   );
 }
 

@@ -38,7 +38,7 @@ export function SampleResults({ data, canTest }: { data: SampleResultsDto; canTe
   if (data.parameters.length === 0) {
     return (
       <p className="muted" style={{ margin: 0 }}>
-        This service type has no test parameters yet (Lab setup → Service types → Parameters).
+        This service type has no test parameters yet (Masters → Service types → Parameters).
       </p>
     );
   }

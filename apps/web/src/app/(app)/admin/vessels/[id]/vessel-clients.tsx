@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import type { VesselDto, VesselRelationshipDto } from '@flux/shared';
 import { Badge, StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import {
   ClientLinkFields,
   clientLinkPayload,
@@ -154,11 +155,32 @@ export function VesselClients({
           method: 'POST',
           body: JSON.stringify(payload),
         }),
-      { onSuccess: () => form.reset() },
+      { success: 'Client linked', onSuccess: () => form.reset() },
     );
   }
   return (
     <div className="stack">
+      {canManage && options && (
+        <div className="actions-row">
+          <Drawer
+            title="Link to a client"
+            label="Link to a client"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+            size="lg"
+          >
+            <form className="form" onSubmit={onSubmit} noValidate>
+              <ClientLinkFields options={options} fields={add.fields} />
+              <FormStatus error={add.error} fields={add.fields} />
+              <div className="form-actions">
+                <button className="btn btn-primary" type="submit" disabled={add.pending}>
+                  {add.pending ? 'Linking…' : 'Link client'}
+                </button>
+              </div>
+            </form>
+          </Drawer>
+        </div>
+      )}
       <DataTable
         label="Client relationships"
         rows={relationships}
@@ -209,24 +231,9 @@ export function VesselClients({
       <Link href={`/admin/vessels/${vessel.id}?tab=clients${showEnded ? '' : '&ended=1'}`}>
         {showEnded ? 'Hide ended relationships' : 'Show ended relationships'}
       </Link>
-      {canManage &&
-        (options ? (
-          <section className="card">
-            <h2 className="card-title">Link to a client</h2>
-            {/* Remount after each change so the client picker resets. */}
-            <form key={relationships.length} className="form" onSubmit={onSubmit} noValidate>
-              <ClientLinkFields options={options} fields={add.fields} />
-              <FormStatus error={add.error} fields={add.fields} />
-              <div className="form-actions">
-                <button className="btn btn-primary" type="submit" disabled={add.pending}>
-                  {add.pending ? 'Linking…' : 'Link client'}
-                </button>
-              </div>
-            </form>
-          </section>
-        ) : (
-          <p className="muted">You need access to clients to link this vessel to one.</p>
-        ))}
+      {canManage && !options && (
+        <p className="muted">You need access to clients to link this vessel to one.</p>
+      )}
     </div>
   );
 }

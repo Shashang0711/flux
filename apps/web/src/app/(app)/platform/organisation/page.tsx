@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { AuditLogDto, TenantDto } from '@flux/shared';
 import { AuditTable } from '@/components/audit-table';
@@ -7,11 +6,7 @@ import { StatusBadge } from '@/components/badges';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { loadOrNotFound, requireSession } from '@/lib/server-api';
-import {
-  TenantDetailsForm,
-  TenantModulesForm,
-  TenantStatusCard,
-} from '../tenants/[id]/tenant-forms';
+import { TenantDetails, TenantModules, TenantStatusCard } from '../tenants/[id]/tenant-forms';
 
 export const metadata: Metadata = { title: 'Organisation settings · FLUX' };
 
@@ -35,14 +30,9 @@ export default async function OrganisationSettingsPage() {
             {organisation.name} · {organisation.slug} · <StatusBadge status={organisation.status} />
           </>
         }
-        actions={
-          <Link className="btn" href="/platform/roles">
-            Roles &amp; permissions
-          </Link>
-        }
       />
-      <TenantDetailsForm tenant={organisation} />
-      <TenantModulesForm tenant={organisation} />
+      <TenantDetails tenant={organisation} />
+      <TenantModules tenant={organisation} />
       <TenantStatusCard tenant={organisation} />
       <section className="card">
         <h2 className="card-title">History</h2>

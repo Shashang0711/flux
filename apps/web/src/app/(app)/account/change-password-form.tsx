@@ -1,14 +1,38 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { PASSWORD_MIN_LENGTH } from '@flux/shared';
+import { DetailsCard } from '@/components/detail-list';
+import { Drawer } from '@/components/drawer';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 
-export function ChangePasswordForm() {
-  const form = useRef<HTMLFormElement>(null);
-  const { pending, error, fields, success, run } = useMutation();
+/** The password card: changing it happens in a drawer. */
+export function PasswordCard() {
+  return (
+    <DetailsCard
+      title="Password"
+      edit={
+        <Drawer
+          title="Change password"
+          description="Your other sessions are signed out when you change it."
+          label="Change password"
+          icon="edit"
+        >
+          <ChangePasswordForm />
+        </Drawer>
+      }
+    >
+      <p className="muted" style={{ margin: 0 }}>
+        Use a password you don’t use anywhere else.
+      </p>
+    </DetailsCard>
+  );
+}
+
+function ChangePasswordForm() {
+  const { pending, error, fields, run } = useMutation();
   const [mismatch, setMismatch] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -28,14 +52,13 @@ export function ChangePasswordForm() {
         }),
       {
         success: 'Password changed. Your other sessions have been signed out.',
-        onSuccess: () => form.current?.reset(),
         refresh: false,
       },
     );
   }
 
   return (
-    <form ref={form} className="form" onSubmit={onSubmit} noValidate>
+    <form className="form" onSubmit={onSubmit} noValidate>
       <Field label="Current password" htmlFor="currentPassword" error={fields.currentPassword}>
         <input
           className="input"
@@ -76,7 +99,7 @@ export function ChangePasswordForm() {
           required
         />
       </Field>
-      <FormStatus error={error} fields={fields} success={success} />
+      <FormStatus error={error} fields={fields} />
       <div className="form-actions">
         <button className="btn btn-primary" type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Change password'}

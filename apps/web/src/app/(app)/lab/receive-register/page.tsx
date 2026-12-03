@@ -21,7 +21,7 @@ export default async function ReceiveRegisterPage() {
         back={{ href: '/lab/receiving', label: 'Receiving' }}
       />
       {options.serviceTypes.length === 0 ? (
-        <p className="alert">No active kits and service types are set up yet (Lab setup).</p>
+        <p className="alert">No active kits and service types are set up yet (Masters).</p>
       ) : (
         <ReceiveRegisterForm options={options} />
       )}

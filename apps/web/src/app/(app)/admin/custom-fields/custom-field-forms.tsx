@@ -10,6 +10,7 @@ import {
 } from '@flux/shared';
 import { Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
@@ -44,6 +45,7 @@ export function AddCustomField({ entity }: { entity: string }) {
           }),
         }),
       {
+        success: 'Field added',
         onSuccess: () => {
           form.reset();
           setType('TEXT');
@@ -54,8 +56,7 @@ export function AddCustomField({ entity }: { entity: string }) {
   }
 
   return (
-    <section className="card">
-      <h2 className="card-title">Add a field</h2>
+    <Drawer title="Add a field" label="Add field" buttonClassName="btn btn-primary" icon="plus">
       <form className="form" onSubmit={onSubmit} noValidate>
         <div className="grid-2">
           <Field
@@ -122,7 +123,7 @@ export function AddCustomField({ entity }: { entity: string }) {
           </button>
         </div>
       </form>
-    </section>
+    </Drawer>
   );
 }
 

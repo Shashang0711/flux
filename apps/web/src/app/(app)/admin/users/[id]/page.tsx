@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/badges';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
-import { ResetPasswordForm, UserDetailsForm, UserRolesForm, UserStatusCard } from './user-forms';
+import { ResetPasswordCard, UserDetails, UserRoles, UserStatusCard } from './user-forms';
 
 export const metadata: Metadata = { title: 'User · FLUX' };
 
@@ -43,10 +43,10 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           You can view this user but not change them.
         </p>
       )}
-      <UserDetailsForm user={user} disabled={!canManage} />
-      <UserRolesForm user={user} roles={roles} disabled={!canManage} />
+      <UserDetails user={user} canManage={canManage} />
+      <UserRoles user={user} roles={roles} canManage={canManage} />
       {canManage && !isSelf && <UserStatusCard user={user} />}
-      {canManage && !isSelf && <ResetPasswordForm user={user} />}
+      {canManage && !isSelf && <ResetPasswordCard user={user} />}
       {canAudit && (
         <section className="card">
           <h2 className="card-title">Recent activity</h2>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { MasterTypeDto, ReferenceItemDto } from '@flux/shared';
 import { Forbidden } from '@/components/forbidden';
-import { MasterTypeSelect } from '@/components/masters/master-type-forms';
+import { MasterTypeTabs } from '@/components/masters/master-type-tabs';
 import { MasterValues } from '@/components/masters/master-values';
 import styles from '@/components/masters/masters.module.css';
 import { PageHeader } from '@/components/page-header';
@@ -38,29 +38,29 @@ export default async function ReferenceDataPage({
   );
 
   return (
-    <>
+    <div className={styles.page}>
       <PageHeader
         title="Reference data"
         description="FLUX provides standard values for each list. Hide the ones you don’t use and add your own."
       />
-      <div className={styles.toolbar}>
-        <label className="stack" style={{ gap: 6 }}>
-          <span className="field-label">List</span>
-          <MasterTypeSelect types={types} current={type.key} basePath={BASE} />
-        </label>
+      <div className={styles.layout}>
+        <MasterTypeTabs types={types} current={type.key} basePath={BASE} />
+        <section key={type.key} className={styles.values} aria-label={type.name}>
+          <h2 style={{ margin: '0 0 12px' }}>{type.name}</h2>
+          {type.description && (
+            <p className="muted" style={{ marginTop: 0 }}>
+              {type.description}
+            </p>
+          )}
+          <MasterValues
+            mode="tenant"
+            apiPath={`/reference-data/${type.key}`}
+            type={type}
+            items={items}
+            canManage
+          />
+        </section>
       </div>
-      {type.description && (
-        <p className="muted" style={{ marginTop: 0 }}>
-          {type.description}
-        </p>
-      )}
-      <MasterValues
-        mode="tenant"
-        apiPath={`/reference-data/${type.key}`}
-        type={type}
-        items={items}
-        canManage
-      />
-    </>
+    </div>
   );
 }

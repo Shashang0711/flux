@@ -6,8 +6,8 @@ import {
   AddMasterTypeButton,
   DeleteMasterTypeButton,
   EditMasterTypeButton,
-  MasterTypeSelect,
 } from '@/components/masters/master-type-forms';
+import { MasterTypeTabs } from '@/components/masters/master-type-tabs';
 import { MasterValues } from '@/components/masters/master-values';
 import styles from '@/components/masters/masters.module.css';
 import { PageHeader } from '@/components/page-header';
@@ -64,52 +64,54 @@ export default async function MastersPage({
     : null;
 
   return (
-    <>
+    <div className={styles.page}>
       <PageHeader
         title="Masters"
         description="Dropdown values used across FLUX, grouped by master type. Organisations get these values and can hide the ones they don’t use."
         actions={<AddMasterTypeButton basePath={BASE} />}
       />
-      <div className={styles.toolbar}>
-        <label className="stack" style={{ gap: 6 }}>
-          <span className="field-label">Master type</span>
-          <MasterTypeSelect types={types} current={type.key} basePath={BASE} />
-        </label>
-        <form role="search" className="row" style={{ gap: 8 }}>
-          <input type="hidden" name="type" value={type.key} />
-          <input
-            className="input"
-            name="q"
-            placeholder={`Search ${type.name.toLowerCase()}`}
-            defaultValue={params.q}
-            aria-label="Search values"
+      <div className={styles.layout}>
+        <MasterTypeTabs types={types} current={type.key} basePath={BASE} />
+        <section key={type.key} className={styles.values} aria-label={type.name}>
+          <h2 style={{ margin: '0 0 12px' }}>{type.name}</h2>
+          <div className={styles.toolbar}>
+            <form role="search" className="row" style={{ gap: 8 }}>
+              <input type="hidden" name="type" value={type.key} />
+              <input
+                className="input"
+                name="q"
+                placeholder={`Search ${type.name.toLowerCase()}`}
+                defaultValue={params.q}
+                aria-label="Search values"
+              />
+              <button className="btn" type="submit">
+                Search
+              </button>
+            </form>
+            <span style={{ flex: 1 }} />
+            <EditMasterTypeButton type={type} basePath={BASE} />
+            <DeleteMasterTypeButton type={type} basePath={BASE} />
+          </div>
+          <p className={styles.typeMeta}>
+            <code>{type.key}</code>
+            {type.isSystem && <Badge tone="brand">Used by FLUX</Badge>}
+            {!type.isActive && <Badge>Inactive</Badge>}
+            {type.supportsGrouping && <Badge>Grouping</Badge>}
+            {type.usesCategories && <Badge>Categories</Badge>}
+            <span className="muted">
+              {moduleName ? `${moduleName} module` : 'Every organisation'}
+              {type.description ? ` · ${type.description}` : ''}
+            </span>
+          </p>
+          <MasterValues
+            mode="platform"
+            apiPath={`/platform/reference-data/${type.key}`}
+            type={type}
+            items={items}
+            canManage
           />
-          <button className="btn" type="submit">
-            Search
-          </button>
-        </form>
-        <span style={{ flex: 1 }} />
-        <EditMasterTypeButton type={type} basePath={BASE} />
-        <DeleteMasterTypeButton type={type} basePath={BASE} />
+        </section>
       </div>
-      <p className={styles.typeMeta}>
-        <code>{type.key}</code>
-        {type.isSystem && <Badge tone="brand">Used by FLUX</Badge>}
-        {!type.isActive && <Badge>Inactive</Badge>}
-        {type.supportsGrouping && <Badge>Grouping</Badge>}
-        {type.usesCategories && <Badge>Categories</Badge>}
-        <span className="muted">
-          {moduleName ? `${moduleName} module` : 'Every organisation'}
-          {type.description ? ` · ${type.description}` : ''}
-        </span>
-      </p>
-      <MasterValues
-        mode="platform"
-        apiPath={`/platform/reference-data/${type.key}`}
-        type={type}
-        items={items}
-        canManage
-      />
-    </>
+    </div>
   );
 }

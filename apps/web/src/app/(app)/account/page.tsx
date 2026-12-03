@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
 import { requireSession } from '@/lib/server-api';
-import { ChangePasswordForm } from './change-password-form';
+import { PasswordCard } from './change-password-form';
 
 export const metadata: Metadata = { title: 'Account · FLUX' };
 
@@ -27,10 +27,7 @@ export default async function AccountPage() {
           </div>
         </dl>
       </section>
-      <section className="card">
-        <h2 className="card-title">Change password</h2>
-        <ChangePasswordForm />
-      </section>
+      <PasswordCard />
     </>
   );
 }
