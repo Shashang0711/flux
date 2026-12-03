@@ -192,25 +192,35 @@ export class RolesService {
   ): Promise<RoleDto> {
     try {
       return await this.db.run(ctx.tenantId, async (tx) => {
+        await tx.$queryRaw`SELECT id FROM roles WHERE id = ${id}::uuid FOR UPDATE`;
         const role = await this.find(tx, id);
         if (role.isSystem) throw SYSTEM_ROLE_LOCKED();
-        if (input.defaultPortal && !role.portals.some((p) => p.portal === input.defaultPortal)) {
-          throw AppException.badRequest('The default portal must be one of the role’s portals', {
-            fields: [{ path: 'defaultPortal', message: 'Add this portal to the role first' }],
+        const licensed = await tenantModules(tx);
+        const portals = role.portals.map(({ portal }) => portal);
+        const selected = PORTALS.find((portal) => portal.key === input.defaultPortal);
+        const portalToAdd = selected && !portals.includes(selected.key) ? selected.key : undefined;
+        if (
+          selected?.requiresModule &&
+          (selected.key !== role.defaultPortal || portalToAdd) &&
+          !licensed.includes(selected.requiresModule)
+        ) {
+          throw AppException.badRequest(`${selected.name} is unavailable to this organisation`, {
+            fields: [
+              { path: 'defaultPortal', message: `${selected.name} requires a licensed module` },
+            ],
           });
         }
-        if (input.isActive === false) {
-          // Deactivating removes the role's access from all its users at once.
-          await tx.$queryRaw`SELECT id FROM roles WHERE id = ${id}::uuid FOR UPDATE`;
+        if (portalToAdd) {
+          await tx.rolePortal.create({
+            data: { tenantId: ctx.tenantId, roleId: id, portal: portalToAdd },
+          });
         }
         const updated = await tx.role.update({ where: { id }, data: input });
-        const changes = fieldChanges(role, updated, [
-          'name',
-          'description',
-          'defaultPortal',
-          'isActive',
-        ]);
-        if (Object.keys(changes).length > 0) {
+        const changes = compactChanges({
+          ...fieldChanges(role, updated, ['name', 'description', 'defaultPortal', 'isActive']),
+          portals: portalToAdd ? listChange(portals, [...portals, portalToAdd]) : undefined,
+        });
+        if (changes) {
           await recordAudit(tx, {
             tenantId: ctx.tenantId,
             actor,
@@ -223,7 +233,7 @@ export class RolesService {
             changes,
           });
         }
-        return toRoleDto(await this.find(tx, id), await tenantModules(tx));
+        return toRoleDto(await this.find(tx, id), licensed);
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw NAME_TAKEN();
@@ -430,6 +440,8 @@ export class RolesService {
     options: { validateDefaultPortal?: boolean } = {},
   ): Promise<RoleDto> {
     return this.db.run(ctx.tenantId, async (tx) => {
+      // Grant replacement must see the current default and any newly added portal.
+      await tx.$queryRaw`SELECT id FROM roles WHERE id = ${id}::uuid FOR UPDATE`;
       const role = await this.find(tx, id);
       if (role.isSystem) throw SYSTEM_ROLE_LOCKED();
       const licensed = await tenantModules(tx);

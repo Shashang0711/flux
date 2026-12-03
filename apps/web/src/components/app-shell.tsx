@@ -1,12 +1,15 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import type { SessionInfo } from '@flux/shared';
+import { NAV_COLLAPSED_COOKIE, parseCollapsedGroups } from '@/lib/nav-state';
 import { visibleNavigation } from '@/lib/navigation';
-import { Icon } from './icons';
 import { LogoutButton } from './logout-button';
 import { NavLink } from './nav-link';
+import { NavSection } from './nav-section';
 import { ShellFrame } from './shell-frame';
 import { TimeZoneCookie } from './time-zone-cookie';
+import { Toaster } from './toaster';
 import styles from './app-shell.module.css';
 
 function initials(name: string): string {
@@ -29,8 +32,15 @@ export function Brand({ href = '/' }: { href?: string }) {
 }
 
 /** Signed-in layout: permission-aware navigation, organisation and user menu. */
-export function AppShell({ session, children }: { session: SessionInfo; children: ReactNode }) {
+export async function AppShell({
+  session,
+  children,
+}: {
+  session: SessionInfo;
+  children: ReactNode;
+}) {
   const groups = visibleNavigation(session);
+  const collapsed = parseCollapsedGroups((await cookies()).get(NAV_COLLAPSED_COOKIE)?.value);
   // Client users see their own company.
   const orgName = session.client?.name ?? session.tenant?.name ?? 'Platform administration';
   const home = session.client ? '/client' : '/';
@@ -45,23 +55,38 @@ export function AppShell({ session, children }: { session: SessionInfo; children
             <p className={styles.org}>{orgName}</p>
           </div>
           <nav aria-label="Main" className={styles.nav}>
-            {groups.map((group) => (
-              <div key={group.label} className={styles.navGroup}>
-                <p className={styles.navGroupLabel}>{group.label}</p>
-                {group.items.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    href={item.href}
-                    label={item.label}
-                    icon={item.icon}
-                    exact={item.exact}
-                  />
-                ))}
-              </div>
-            ))}
+            {groups.map((group) => {
+              const links = group.items.map((item) => (
+                <NavLink
+                  key={item.href}
+                  href={item.href}
+                  label={item.label}
+                  icon={item.icon}
+                  exact={item.exact}
+                />
+              ));
+              return group.hideLabel ? (
+                <div key={group.label} className={styles.navGroup}>
+                  {links}
+                </div>
+              ) : (
+                <NavSection
+                  key={group.label}
+                  label={group.label}
+                  items={group.items.map(({ href, exact }) => ({ href, exact }))}
+                  initiallyCollapsed={collapsed.includes(group.label)}
+                >
+                  {links}
+                </NavSection>
+              );
+            })}
           </nav>
           <div className={styles.user}>
-            <div className={styles.userIdentity}>
+            <Link
+              className={styles.userLink}
+              href={session.client ? '/client/account' : '/account'}
+              title="Your account"
+            >
               <span className={styles.avatar} aria-hidden="true">
                 {initials(session.user.name)}
               </span>
@@ -69,20 +94,15 @@ export function AppShell({ session, children }: { session: SessionInfo; children
                 <span className={styles.userName}>{session.user.name}</span>
                 <span className={styles.userEmail}>{session.user.email}</span>
               </span>
-            </div>
-            <div className={styles.userActions}>
-              <Link className="btn" href={session.client ? '/client/account' : '/account'}>
-                <Icon name="account" size={16} />
-                Account
-              </Link>
-              <LogoutButton className="btn" />
-            </div>
+            </Link>
+            <LogoutButton className={styles.iconButton} compact />
           </div>
         </div>
       }
     >
       {children}
       <TimeZoneCookie />
+      <Toaster />
     </ShellFrame>
   );
 }

@@ -12,7 +12,11 @@ export function Pagination({
   params: Record<string, string | undefined>;
 }) {
   if (meta.totalPages <= 1) {
-    return <p className="muted">{meta.total === 1 ? '1 result' : `${meta.total} results`}</p>;
+    return (
+      <div className="pager">
+        <p>{meta.total === 1 ? '1 result' : `${meta.total} results`}</p>
+      </div>
+    );
   }
   const href = (page: number) => {
     const query = new URLSearchParams();
@@ -21,26 +25,26 @@ export function Pagination({
     return `${basePath}?${query.toString()}`;
   };
   return (
-    <nav className="row" aria-label="Pagination" style={{ justifyContent: 'space-between' }}>
-      <span className="muted">
+    <nav className="pager" aria-label="Pagination">
+      <span>
         Page {meta.page} of {meta.totalPages} · {meta.total} results
       </span>
       <span className="row">
         {meta.page > 1 ? (
-          <Link className="btn" href={href(meta.page - 1)}>
+          <Link className="btn btn-sm" href={href(meta.page - 1)}>
             Previous
           </Link>
         ) : (
-          <span className="btn" aria-disabled="true" style={{ opacity: 0.5 }}>
+          <span className="btn btn-sm" aria-disabled="true">
             Previous
           </span>
         )}
         {meta.page < meta.totalPages ? (
-          <Link className="btn" href={href(meta.page + 1)}>
+          <Link className="btn btn-sm" href={href(meta.page + 1)}>
             Next
           </Link>
         ) : (
-          <span className="btn" aria-disabled="true" style={{ opacity: 0.5 }}>
+          <span className="btn btn-sm" aria-disabled="true">
             Next
           </span>
         )}

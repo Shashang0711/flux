@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/page-header';
 import { FlagBadge } from '@/components/results';
 import { SampleStatusBadge } from '@/components/sample-status';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
-import { ReportTable, UploadReportForm } from '../../reports/report-forms';
+import { ReportTable, UploadReportButton } from '../../reports/report-forms';
 
 export const metadata: Metadata = { title: 'Batch · FLUX' };
 
@@ -23,6 +23,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   const permissions = session.access.permissions;
   const canSeeReports = permissions.includes('lab-reports.view');
   const canUpload = permissions.includes('lab-reports.create');
+  // Samples a new report could cover: results complete, not in a report yet.
+  const reportReady = batch.samples.some((s) => s.status === 'RESULTS_ENTERED' && !s.labReport);
   const reports = canSeeReports
     ? (await loadOrNotFound<LabReportSummaryDto[]>(`/lab-reports?batchId=${id}&pageSize=50`)).data
     : [];
@@ -111,10 +113,23 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         />
         {canSeeReports && (
           <section className="card">
-            <h2 className="card-title">Lab reports</h2>
+            <div className="section-head">
+              <h2 className="card-title">Lab reports</h2>
+              {canUpload && reportReady && <UploadReportButton batch={batch} />}
+            </div>
             <div className="stack">
               {reports.length > 0 && <ReportTable reports={reports} showBatch={false} />}
-              {canUpload && <UploadReportForm batch={batch} />}
+              {canUpload && !reportReady && (
+                <p className="muted" style={{ margin: 0 }}>
+                  A report can cover samples whose results are complete and that are not in a report
+                  yet. None of this batch&apos;s samples are ready.
+                </p>
+              )}
+              {reports.length === 0 && (!canUpload || reportReady) && (
+                <p className="muted" style={{ margin: 0 }}>
+                  No lab reports yet.
+                </p>
+              )}
             </div>
           </section>
         )}

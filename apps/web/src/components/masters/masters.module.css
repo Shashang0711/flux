@@ -44,24 +44,111 @@
   color: var(--muted);
 }
 
-.addForm {
+.rowActions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 639px) {
+  .rowActions {
+    flex-wrap: wrap;
+  }
+}
+
+/* Master types as tabs beside the values. */
+.layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
   align-items: start;
 }
 
-.addActions {
-  grid-column: 1 / -1;
+.tabs {
   display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  scrollbar-width: thin;
 }
 
-.rowActions {
-  display: inline-flex;
+@media (width > 900px) and (min-height: 480px) {
+  .page {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: var(--content-available-height);
+  }
+
+  .layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .tabs {
+    max-height: 100%;
+    overflow: auto;
+  }
+
+  .values {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+  }
+
+  .values > :not(.valueList),
+  .values .valueList > :global(.section-head) {
+    flex-shrink: 0;
+  }
+
+  .values > .valueList {
+    min-height: 0;
+  }
+
+  .values .valueList > :global(.table-wrap) {
+    min-height: 6rem;
+    overflow-y: auto;
+  }
+}
+
+.tab {
+  display: flex;
+  justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.tab:hover {
+  background: color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.tabActive,
+.tabActive:hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.tabInactive {
+  color: var(--muted);
+}
+
+.tabNote {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }

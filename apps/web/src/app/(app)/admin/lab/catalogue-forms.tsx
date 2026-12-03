@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import type { LabCategoryDto, ServiceTypeDto, StarterImportResultDto } from '@flux/shared';
 import { ActiveBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -167,10 +168,16 @@ export function Categories({
   return (
     <div className="stack">
       {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add a category</h2>
-          <CategoryForm />
-        </section>
+        <div className="actions-row">
+          <Drawer
+            title="Add a category"
+            label="Add category"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <CategoryForm />
+          </Drawer>
+        </div>
       )}
       <DataTable
         label="Categories"

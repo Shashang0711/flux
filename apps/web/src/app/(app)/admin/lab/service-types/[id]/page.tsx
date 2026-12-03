@@ -4,6 +4,8 @@ import type { AuditLogDto, LabCategoryDto, ServiceTypeDto } from '@flux/shared';
 import { ActiveBadge, Badge } from '@/components/badges';
 import { AuditTable } from '@/components/audit-table';
 import { DataTable } from '@/components/data-table';
+import { DetailList, DetailsCard } from '@/components/detail-list';
+import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { ListTabs } from '@/components/list-tabs';
 import { PageHeader } from '@/components/page-header';
@@ -55,13 +57,39 @@ export default async function ServiceTypePage({
       />
       <ListTabs basePath={`/admin/lab/service-types/${id}`} param="tab" active={tab} tabs={tabs} />
       {tab === 'general' && (
-        <section className="card">
-          <ServiceTypeForm
-            serviceType={st}
-            categories={(await loadOrNotFound<LabCategoryDto[]>('/lab/categories')).data}
-            disabled={!canManage}
+        <DetailsCard
+          title="General"
+          edit={
+            canManage && (
+              <Drawer title={`Edit ${st.name}`} label="Edit" icon="edit">
+                <ServiceTypeForm
+                  serviceType={st}
+                  categories={(await loadOrNotFound<LabCategoryDto[]>('/lab/categories')).data}
+                />
+              </Drawer>
+            )
+          }
+        >
+          <DetailList
+            items={[
+              { label: 'Category', value: st.category.name },
+              { label: 'Name', value: st.name },
+              { label: 'Code', value: <code>{st.code}</code> },
+              { label: 'Sort order', value: st.sortOrder },
+              {
+                label: 'Vessel required',
+                value: st.vesselRequired
+                  ? 'Yes: samples can only be registered with a vessel'
+                  : 'No',
+              },
+              {
+                label: 'Status',
+                value: st.isActive ? 'Active (offered when registering samples)' : 'Inactive',
+              },
+              { label: 'Description', value: st.description, wide: true },
+            ]}
           />
-        </section>
+        </DetailsCard>
       )}
       {tab === 'fields' && <RegistrationFields serviceType={st} canManage={canManage} />}
       {tab === 'parameters' && <Parameters serviceType={st} canManage={canManage} />}

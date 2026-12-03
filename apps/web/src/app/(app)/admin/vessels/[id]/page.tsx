@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type {
   AuditLogDto,
   ClientSummaryDto,
+  CustomFieldDefinitionDto,
   ReferenceItemDto,
   VesselDto,
   VesselLinkSettingsDto,
@@ -15,9 +16,9 @@ import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
 import { loadVesselFormOptions } from '../load-options';
-import { VesselForm } from '../vessel-form';
 import { LinkSwitcher } from './link-switcher';
 import { VesselClients } from './vessel-clients';
+import { VesselGeneral } from './vessel-general';
 import { VesselBilling, VesselContacts, VesselNotifications } from './vessel-settings';
 import { VesselStatusCard } from './vessel-status';
 
@@ -87,14 +88,14 @@ export default async function VesselPage({
       <ListTabs basePath={`/admin/vessels/${id}`} param="tab" active={tab} tabs={tabs} />
       {tab === 'overview' && (
         <>
-          <section className="card">
-            <h2 className="card-title">General</h2>
-            <VesselForm
-              vessel={vessel}
-              options={await loadVesselFormOptions()}
-              disabled={!canManage}
-            />
-          </section>
+          <VesselGeneral
+            vessel={vessel}
+            options={canManage ? await loadVesselFormOptions() : null}
+            customFields={
+              (await loadOrNotFound<CustomFieldDefinitionDto[]>('/custom-fields?entity=vessel'))
+                .data
+            }
+          />
           {canManage && <VesselStatusCard vessel={vessel} />}
         </>
       )}

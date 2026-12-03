@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { PageMeta, UserDto } from '@flux/shared';
+import type { PageMeta, RoleSummaryDto, UserDto } from '@flux/shared';
 import { StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { Pagination, readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
+import { NewUserForm } from './new/new-user-form';
 
 export const metadata: Metadata = { title: 'Users · FLUX' };
 
@@ -25,12 +27,15 @@ export default async function UsersPage({
   if (!allowed) return <Forbidden />;
   const canManage = session.access.permissions.includes('users.create');
 
-  const params = readParams(await searchParams, ['q', 'status', 'page'] as const);
+  const params = readParams(await searchParams, ['q', 'status', 'page', 'new'] as const);
   const query = new URLSearchParams({ pageSize: '20' });
   if (params.q) query.set('q', params.q);
   if (params.status) query.set('status', params.status);
   if (params.page) query.set('page', params.page);
-  const { data: users, meta } = await loadOrNotFound<UserDto[]>(`/users?${query}`);
+  const [{ data: users, meta }, roles] = await Promise.all([
+    loadOrNotFound<UserDto[]>(`/users?${query}`),
+    canManage ? loadOrNotFound<RoleSummaryDto[]>('/roles?pageSize=100').then((r) => r.data) : [],
+  ]);
 
   return (
     <>
@@ -39,9 +44,16 @@ export default async function UsersPage({
         description={`People who can sign in to ${session.tenant?.name ?? 'your organisation'}.`}
         actions={
           canManage && (
-            <Link className="btn btn-primary" href="/admin/users/new">
-              New user
-            </Link>
+            <Drawer
+              title="New user"
+              label="New user"
+              buttonClassName="btn btn-primary"
+              icon="plus"
+              defaultOpen={params.new === '1'}
+              clearParamOnClose="new"
+            >
+              <NewUserForm roles={roles} />
+            </Drawer>
           )
         }
       />

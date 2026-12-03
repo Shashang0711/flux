@@ -3,12 +3,13 @@ import Link from 'next/link';
 import type { LabCategoryDto, ServiceTypeSummaryDto } from '@flux/shared';
 import { ActiveBadge, Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { ListTabs } from '@/components/list-tabs';
 import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
-import { Categories, StarterImport } from '../catalogue-forms';
+import { Categories, ServiceTypeForm, StarterImport } from '../catalogue-forms';
 
 export const metadata: Metadata = { title: 'Service types · FLUX' };
 
@@ -20,7 +21,7 @@ export default async function ServiceTypesPage({
   const { session, allowed } = await sessionWithPermission('service-types.view');
   if (!allowed) return <Forbidden />;
   const canManage = session.access.permissions.includes('service-types.create');
-  const params = readParams(await searchParams, ['list', 'q', 'categoryId'] as const);
+  const params = readParams(await searchParams, ['list', 'q', 'categoryId', 'new'] as const);
   const list = params.list === 'categories' ? 'categories' : 'service-types';
 
   const query = new URLSearchParams();
@@ -41,9 +42,17 @@ export default async function ServiceTypesPage({
           canManage &&
           list === 'service-types' &&
           categories.length > 0 && (
-            <Link className="btn btn-primary" href="/admin/lab/service-types/new">
-              New service type
-            </Link>
+            <Drawer
+              title="New service type"
+              description="Next you will add its registration fields."
+              label="New service type"
+              buttonClassName="btn btn-primary"
+              icon="plus"
+              defaultOpen={params.new === '1'}
+              clearParamOnClose="new"
+            >
+              <ServiceTypeForm categories={categories} />
+            </Drawer>
           )
         }
       />

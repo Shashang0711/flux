@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { bottleSummary } from './bottle-summary';
 import type {
   BottleLineDto,
   BottleTypeDto,
@@ -11,6 +12,7 @@ import type {
 } from '@flux/shared';
 import { ActiveBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -18,12 +20,6 @@ import { apiFetch } from '@/lib/api';
 import { CodeNameFields } from './catalogue-forms';
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
-
-export function bottleSummary(lines: BottleLineDto[]): string {
-  return lines.length === 0
-    ? 'No bottles'
-    : lines.map((l) => `${l.quantity} × ${l.bottleType.name}`).join(', ');
-}
 
 // ─── Kit (create and General tab) ───────────────────────────────────────────
 
@@ -305,6 +301,18 @@ export function Variants({
 }) {
   return (
     <div className="stack">
+      {canManage && (
+        <div className="actions-row">
+          <Drawer
+            title="Add a variant"
+            label="Add variant"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <VariantForm kit={kit} />
+          </Drawer>
+        </div>
+      )}
       <DataTable
         label="Variants"
         rows={kit.variants}
@@ -364,12 +372,6 @@ export function Variants({
             : []),
         ]}
       />
-      {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add a variant</h2>
-          <VariantForm kit={kit} />
-        </section>
-      )}
     </div>
   );
 }
@@ -448,10 +450,16 @@ export function BottleTypes({
   return (
     <div className="stack">
       {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add a bottle type</h2>
-          <BottleTypeForm />
-        </section>
+        <div className="actions-row">
+          <Drawer
+            title="Add a bottle type"
+            label="Add bottle type"
+            buttonClassName="btn btn-primary"
+            icon="plus"
+          >
+            <BottleTypeForm />
+          </Drawer>
+        </div>
       )}
       <DataTable
         label="Bottle types"

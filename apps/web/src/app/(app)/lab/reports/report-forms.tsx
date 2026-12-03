@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import type { BatchDto, LabReportDto, LabReportStatus, LabReportSummaryDto } from '@flux/shared';
 import { Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { DownloadButton, FileField } from '@/components/file-field';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -22,12 +23,27 @@ export function ReportStatusBadge({ status }: { status: LabReportStatus }) {
   return <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>;
 }
 
+/** "Upload report" button: the form opens in a drawer (shown only when samples are ready). */
+export function UploadReportButton({ batch }: { batch: BatchDto }) {
+  return (
+    <Drawer
+      title="Upload lab report"
+      description={`Batch ${batch.code}`}
+      label="Upload report"
+      buttonClassName="btn btn-primary"
+      icon="plus"
+    >
+      <UploadReportForm batch={batch} />
+    </Drawer>
+  );
+}
+
 /** Upload a lab report covering completed samples of the batch (submits it for review). */
-export function UploadReportForm({ batch }: { batch: BatchDto }) {
+function UploadReportForm({ batch }: { batch: BatchDto }) {
   const eligible = batch.samples.filter((s) => s.status === 'RESULTS_ENTERED' && !s.labReport);
   const [selected, setSelected] = useState<string[]>(eligible.map((s) => s.id));
   const [file, setFile] = useState<File | null>(null);
-  const { pending, error, fields, success, run } = useMutation();
+  const { pending, error, fields, run } = useMutation();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,7 +113,7 @@ export function UploadReportForm({ batch }: { batch: BatchDto }) {
       <Field label="Note for the reviewer" htmlFor="report-note" error={fields.note}>
         <input className="input" id="report-note" name="note" />
       </Field>
-      <FormStatus error={error} fields={fields} success={success} />
+      <FormStatus error={error} fields={fields} />
       <div className="form-actions">
         <button
           className="btn btn-primary"
@@ -116,7 +132,7 @@ export function UploadReportForm({ batch }: { batch: BatchDto }) {
 /** Replace the report file: a new version, back to "awaiting review". */
 export function ReplaceFileForm({ report }: { report: LabReportDto }) {
   const [file, setFile] = useState<File | null>(null);
-  const { pending, error, fields, success, run } = useMutation();
+  const { pending, error, fields, run } = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const note = String(new FormData(event.currentTarget).get('note') ?? '');
@@ -144,7 +160,7 @@ export function ReplaceFileForm({ report }: { report: LabReportDto }) {
       <Field label="What changed" htmlFor={`replace-note-${report.id}`} error={fields.note}>
         <input className="input" id={`replace-note-${report.id}`} name="note" />
       </Field>
-      <FormStatus error={error} fields={fields} success={success} />
+      <FormStatus error={error} fields={fields} />
       <div className="form-actions">
         <button className="btn btn-primary" type="submit" disabled={pending}>
           {pending ? 'Uploading…' : `Upload version ${report.currentVersion + 1}`}

@@ -15,6 +15,7 @@ import {
 import { Badge } from '@/components/badges';
 import { CustomFieldInputs, customFieldPayload } from '@/components/custom-field-inputs';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -57,8 +58,12 @@ function AddField({ serviceType }: { serviceType: ServiceTypeDto }) {
     );
   }
   return (
-    <section className="card">
-      <h2 className="card-title">Add a registration field</h2>
+    <Drawer
+      title="Add a registration field"
+      label="Add field"
+      buttonClassName="btn btn-primary"
+      icon="plus"
+    >
       <form className="form" onSubmit={onSubmit} noValidate>
         <div className="grid-2">
           <Field
@@ -143,7 +148,7 @@ function AddField({ serviceType }: { serviceType: ServiceTypeDto }) {
           </button>
         </div>
       </form>
-    </section>
+    </Drawer>
   );
 }
 
@@ -241,6 +246,11 @@ export function RegistrationFields({
 }) {
   return (
     <div className="stack">
+      {canManage && (
+        <div className="actions-row">
+          <AddField serviceType={serviceType} />
+        </div>
+      )}
       <DataTable
         label="Registration fields"
         rows={serviceType.fields}
@@ -284,7 +294,6 @@ export function RegistrationFields({
             : []),
         ]}
       />
-      {canManage && <AddField serviceType={serviceType} />}
       <p className="muted" style={{ margin: 0 }}>
         A field’s key, type and whether it is entered per batch or per sample can’t change after it
         is created, so registered values stay valid. Deactivate fields you no longer need.

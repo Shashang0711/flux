@@ -214,7 +214,7 @@ RLS while tenant queries switch to `flux_app`.
 - The super admin (platform admin) always works inside **the lab's own organisation**: the
   oldest organisation, created automatically as "Laboratory" (every module licensed) the first
   time the super admin signs in if none exists; edit it under **Platform → Organisation settings**. There is no organisation switcher: every menu
-  (Clients, Vessels, Samples, Lab setup, Administration) shows the lab's data, next to the
+  (Masters, Clients, Vessels, Samples, Administration) shows the lab's data, next to the
   platform menus. The lab's customers use the **client portal**. API:
   `POST /api/v1/platform/enter-default`; stored per session (`sessions.acting_tenant_id`).
 - Records created there belong to the tenant's hidden **FLUX platform** user
@@ -414,7 +414,7 @@ selected in the registration queue and registered as a **batch** in one step.
   vessels and clients, and each sample keeps its own. **One kit becomes one sample.**
 - The form asks the service type's batch fields once and its sample fields per kit, and lets the
   lab complete or change each kit's vessel and client. Every sample needs a **client**; a
-  **vessel** is required only for service types marked _Vessel required_ (Lab setup → service
+  **vessel** is required only for service types marked _Vessel required_ (Masters → service
   type). All problems come back together, keyed `batch.<field>` / `samples.<n>.<field>`.
 - IDs are per organisation and **year**: batch `B26-00001`, sample `S26-000001` (gapless
   sequences `batch:<year>` / `sample:<year>`).
@@ -444,7 +444,7 @@ and its samples, with the same audit entries.
 
 Design pack §8 Under Testing (module Sample Management; `sample.view` / `sample.test`).
 
-- **Test parameters** are defined per service type (Lab setup → service type → Parameters):
+- **Test parameters** are defined per service type (Masters → service type → Parameters):
   name, unit, type (number, text, pass/fail, choice), decimals, method, order, required. Key and
   type never change. The starter catalogue adds typical parameters (ballast water per IMO D-2,
   lube oil, fuel oil, potable and grey water); importing it again adds missing parameters to

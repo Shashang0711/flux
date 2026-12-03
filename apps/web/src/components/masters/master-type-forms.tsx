@@ -9,34 +9,6 @@ import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 import styles from './masters.module.css';
 
-/** Master type dropdown: switching type keeps the choice in the URL (?type=…). */
-export function MasterTypeSelect({
-  types,
-  current,
-  basePath,
-}: {
-  types: Pick<MasterTypeDto, 'key' | 'name' | 'isActive'>[];
-  current: string;
-  basePath: string;
-}) {
-  const router = useRouter();
-  return (
-    <select
-      className="select"
-      aria-label="Master type"
-      value={current}
-      onChange={(e) => router.push(`${basePath}?type=${encodeURIComponent(e.target.value)}`)}
-    >
-      {types.map((t) => (
-        <option key={t.key} value={t.key}>
-          {t.name}
-          {t.isActive ? '' : ' (inactive)'}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 interface FieldRow extends MasterFieldDefinition {
   /** Comma-separated options while editing (select fields). */
   optionsText: string;

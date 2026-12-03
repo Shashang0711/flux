@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ChangePasswordForm } from '@/app/(app)/account/change-password-form';
+import { PasswordCard } from '@/app/(app)/account/change-password-form';
 import { PageHeader } from '@/components/page-header';
 import { requireSession } from '@/lib/server-api';
 
@@ -23,10 +23,7 @@ export default async function ClientAccountPage() {
           </div>
         </dl>
       </section>
-      <section className="card">
-        <h2 className="card-title">Change password</h2>
-        <ChangePasswordForm />
-      </section>
+      <PasswordCard />
     </>
   );
 }

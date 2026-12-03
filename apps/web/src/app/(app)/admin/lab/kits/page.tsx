@@ -3,10 +3,12 @@ import Link from 'next/link';
 import type { ProductSummaryDto, ServiceTypeSummaryDto } from '@flux/shared';
 import { ActiveBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
+import { KitForm } from '../kit-forms';
 
 export const metadata: Metadata = { title: 'Kits · FLUX' };
 
@@ -18,9 +20,10 @@ export default async function KitsPage({
   const { session, allowed } = await sessionWithPermission('kits.view');
   if (!allowed) return <Forbidden />;
   const canManage = session.access.permissions.includes('kits.create');
-  const params = readParams(await searchParams, ['q', 'serviceTypeId'] as const);
+  const params = readParams(await searchParams, ['q', 'serviceTypeId', 'new'] as const);
+  const { new: openNew, ...filters } = params;
   const query = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => v && query.set(k, v));
+  Object.entries(filters).forEach(([k, v]) => v && query.set(k, v));
   const [{ data: kits }, { data: serviceTypes }] = await Promise.all([
     loadOrNotFound<ProductSummaryDto[]>(`/lab/products?${query}`),
     loadOrNotFound<ServiceTypeSummaryDto[]>('/lab/service-types'),
@@ -34,9 +37,17 @@ export default async function KitsPage({
         actions={
           canManage &&
           serviceTypes.length > 0 && (
-            <Link className="btn btn-primary" href="/admin/lab/kits/new">
-              New kit
-            </Link>
+            <Drawer
+              title="New kit"
+              description="Next you will set its bottles and, if it comes in versions, its variants."
+              label="New kit"
+              buttonClassName="btn btn-primary"
+              icon="plus"
+              defaultOpen={openNew === '1'}
+              clearParamOnClose="new"
+            >
+              <KitForm serviceTypes={serviceTypes} />
+            </Drawer>
           )
         }
       />

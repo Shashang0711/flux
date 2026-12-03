@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import type { MasterTypeDto, ReferenceItemDto } from '@flux/shared';
 import { Badge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { EditDialog } from '@/components/edit-dialog';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
@@ -33,8 +34,11 @@ export function MasterValues({
   canManage: boolean;
 }) {
   return (
-    <div className="stack">
-      {canManage && <AddValueForm apiPath={apiPath} type={type} mode={mode} />}
+    <div className={`stack ${styles.valueList}`}>
+      <div className="section-head">
+        <span className="muted">{items.length === 1 ? '1 value' : `${items.length} values`}</span>
+        {canManage && <AddValueForm apiPath={apiPath} type={type} mode={mode} />}
+      </div>
       <DataTable
         label={`${type.name} values`}
         rows={items}
@@ -347,26 +351,31 @@ function AddValueForm({ apiPath, type, mode }: { apiPath: string; type: Type; mo
             ...readExtras(type, data),
           }),
         }),
-      { onSuccess: () => form.reset() },
+      { success: 'Value added', onSuccess: () => form.reset() },
     );
   }
   return (
-    <section className="card">
-      <h2 className="card-title">
-        {mode === 'platform' ? `Add a value to ${type.name}` : `Add your own value to ${type.name}`}
-      </h2>
-      <form className={styles.addForm} onSubmit={onSubmit} noValidate>
-        <Field label="Name" htmlFor="new-name" error={fields.name}>
-          <input className="input" id="new-name" name="name" required />
-        </Field>
-        <Field
-          label="Code"
-          htmlFor="new-code"
-          hint="Short and unique, e.g. NET-30"
-          error={fields.code}
-        >
-          <input className="input" id="new-code" name="code" required />
-        </Field>
+    <Drawer
+      title={mode === 'platform' ? `Add a value to ${type.name}` : `Add your own value`}
+      description={mode === 'platform' ? undefined : type.name}
+      label="Add value"
+      buttonClassName="btn btn-primary"
+      icon="plus"
+    >
+      <form className="form" onSubmit={onSubmit} noValidate>
+        <div className="grid-2">
+          <Field label="Name" htmlFor="new-name" error={fields.name}>
+            <input className="input" id="new-name" name="name" required />
+          </Field>
+          <Field
+            label="Code"
+            htmlFor="new-code"
+            hint="Short and unique, e.g. NET-30"
+            error={fields.code}
+          >
+            <input className="input" id="new-code" name="code" required />
+          </Field>
+        </div>
         <Field label="Description" htmlFor="new-description" error={fields.description}>
           <input className="input" id="new-description" name="description" />
         </Field>
@@ -381,13 +390,13 @@ function AddValueForm({ apiPath, type, mode }: { apiPath: string; type: Type; mo
             defaultValue={0}
           />
         </Field>
-        <div className={styles.addActions}>
-          <FormStatus error={error} fields={fields} />
+        <FormStatus error={error} fields={fields} />
+        <div className="form-actions">
           <button className="btn btn-primary" type="submit" disabled={pending}>
-            {pending ? 'Adding…' : 'Add'}
+            {pending ? 'Adding…' : 'Add value'}
           </button>
         </div>
       </form>
-    </section>
+    </Drawer>
   );
 }

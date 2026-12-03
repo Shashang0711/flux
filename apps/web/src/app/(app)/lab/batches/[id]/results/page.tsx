@@ -21,7 +21,7 @@ export default async function BatchResultsPage({ params }: { params: Promise<{ i
       />
       {data.parameters.length === 0 ? (
         <p className="alert">
-          This service type has no test parameters yet (Lab setup → Service types → Parameters).
+          This service type has no test parameters yet (Masters → Service types → Parameters).
         </p>
       ) : (
         <ResultsGrid data={data} canTest={session.access.permissions.includes('samples.edit')} />

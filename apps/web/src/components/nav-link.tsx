@@ -5,11 +5,16 @@ import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from './icons';
 import styles from './app-shell.module.css';
 
+/** Whether a menu entry is the current page (or, unless exact, one of the pages below it). */
+export function isActivePath(pathname: string, href: string, exact = href === '/'): boolean {
+  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function NavLink({
   href,
   label,
   icon,
-  exact = href === '/',
+  exact,
 }: {
   href: string;
   label: string;
@@ -18,14 +23,14 @@ export function NavLink({
   exact?: boolean;
 }) {
   const pathname = usePathname();
-  const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const active = isActivePath(pathname, href, exact);
   return (
     <Link
       href={href}
       className={`${styles.navLink} ${active ? styles.navLinkActive : ''}`}
       aria-current={active ? 'page' : undefined}
     >
-      <Icon name={icon} size={18} />
+      <Icon name={icon} size={17} />
       <span>{label}</span>
     </Link>
   );

@@ -18,6 +18,8 @@ export interface NavItem {
 export interface NavGroup {
   label: string;
   items: NavItem[];
+  /** Shown without a heading, and never collapsed (the dashboard). */
+  hideLabel?: boolean;
 }
 
 /**
@@ -25,7 +27,11 @@ export interface NavGroup {
  * the permission that gates it and an icon.
  */
 export const NAVIGATION: NavGroup[] = [
-  { label: 'Overview', items: [{ href: '/', label: 'Dashboard', icon: 'dashboard' }] },
+  {
+    label: 'Overview',
+    hideLabel: true,
+    items: [{ href: '/', label: 'Dashboard', icon: 'dashboard' }],
+  },
   {
     label: 'Platform',
     items: [
@@ -36,13 +42,39 @@ export const NAVIGATION: NavGroup[] = [
         platformOnly: true,
       },
       { href: '/platform/roles', label: 'Roles', icon: 'roles', platformOnly: true },
+      { href: '/platform/audit', label: 'Audit log', icon: 'audit', platformOnly: true },
+    ],
+  },
+  {
+    // All master data in one menu: dropdown lists (one tab per master type) and the lab's setup
+    // lists.
+    label: 'Masters',
+    items: [
       {
         href: '/platform/masters',
-        label: 'Masters',
+        label: 'Master lists',
         icon: 'reference',
         platformOnly: true,
       },
-      { href: '/platform/audit', label: 'Audit log', icon: 'audit', platformOnly: true },
+      {
+        href: '/admin/reference-data',
+        label: 'Reference data',
+        icon: 'reference',
+        permission: 'reference-data.view',
+      },
+      {
+        href: '/admin/lab/service-types',
+        label: 'Service types',
+        icon: 'flask',
+        permission: 'service-types.view',
+      },
+      { href: '/admin/lab/kits', label: 'Kits', icon: 'kit', permission: 'kits.view' },
+      {
+        href: '/admin/lab/bottles',
+        label: 'Bottle types',
+        icon: 'bottle',
+        permission: 'bottle-types.view',
+      },
     ],
   },
   {
@@ -93,33 +125,9 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    label: 'Lab setup',
-    items: [
-      {
-        href: '/admin/lab/service-types',
-        label: 'Service types',
-        icon: 'flask',
-        permission: 'service-types.view',
-      },
-      { href: '/admin/lab/kits', label: 'Kits', icon: 'kit', permission: 'kits.view' },
-      {
-        href: '/admin/lab/bottles',
-        label: 'Bottle types',
-        icon: 'bottle',
-        permission: 'bottle-types.view',
-      },
-    ],
-  },
-  {
     label: 'Administration',
     items: [
       { href: '/admin/users', label: 'Users', icon: 'users', permission: 'users.view' },
-      {
-        href: '/admin/reference-data',
-        label: 'Reference data',
-        icon: 'reference',
-        permission: 'reference-data.view',
-      },
       {
         href: '/admin/custom-fields',
         label: 'Custom fields',

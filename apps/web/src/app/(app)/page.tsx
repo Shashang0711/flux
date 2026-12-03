@@ -92,13 +92,13 @@ function quickActions(session: SessionInfo): { label: string; href: string; icon
   const has = (m: string) => session.modules.includes(m);
   return [
     ...(has('clients') && can('clients.create')
-      ? [{ label: 'New client', href: '/admin/clients/new', icon: 'clients' as const }]
+      ? [{ label: 'New client', href: '/admin/clients?new=1', icon: 'clients' as const }]
       : []),
     ...(has('vessels') && can('vessels.create')
-      ? [{ label: 'New vessel', href: '/admin/vessels/new', icon: 'vessels' as const }]
+      ? [{ label: 'New vessel', href: '/admin/vessels?new=1', icon: 'vessels' as const }]
       : []),
     ...(can('users.create')
-      ? [{ label: 'New user', href: '/admin/users/new', icon: 'users' as const }]
+      ? [{ label: 'New user', href: '/admin/users?new=1', icon: 'users' as const }]
       : []),
   ];
 }

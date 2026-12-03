@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import type { ClientDto, FleetDto, VesselRelationshipDto } from '@flux/shared';
 import { Badge, StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
+import { Drawer } from '@/components/drawer';
 import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
@@ -103,33 +104,32 @@ export function ClientFleets({
           method: 'POST',
           body: JSON.stringify({ clientId: client.id, name }),
         }),
-      { onSuccess: () => form.reset() },
+      { success: 'Fleet added', onSuccess: () => form.reset() },
     );
   }
   return (
     <div className="stack">
       {canManage && (
-        <section className="card">
-          <h2 className="card-title">Add a fleet</h2>
-          <form
-            className="toolbar"
-            style={{ alignItems: 'flex-end' }}
-            onSubmit={onSubmit}
-            noValidate
+        <div className="actions-row">
+          <Drawer
+            title="Add a fleet"
+            label="Add fleet"
+            buttonClassName="btn btn-primary"
+            icon="plus"
           >
-            <div style={{ flex: '1 1 260px' }}>
+            <form className="form" onSubmit={onSubmit} noValidate>
               <Field label="Fleet name" htmlFor="new-fleet-name" error={add.fields.name}>
                 <input className="input" id="new-fleet-name" name="name" />
               </Field>
-            </div>
-            <button className="btn btn-primary" type="submit" disabled={add.pending}>
-              {add.pending ? 'Adding…' : 'Add fleet'}
-            </button>
-          </form>
-          <div style={{ marginTop: 12 }}>
-            <FormStatus error={add.error} fields={add.fields} />
-          </div>
-        </section>
+              <FormStatus error={add.error} fields={add.fields} />
+              <div className="form-actions">
+                <button className="btn btn-primary" type="submit" disabled={add.pending}>
+                  {add.pending ? 'Adding…' : 'Add fleet'}
+                </button>
+              </div>
+            </form>
+          </Drawer>
+        </div>
       )}
       <DataTable
         label="Fleets"
