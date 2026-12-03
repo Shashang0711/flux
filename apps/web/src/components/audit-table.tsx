@@ -91,7 +91,6 @@ function Changes({ entry }: { entry: AuditLogDto }) {
 /** Where an entity lives in the tenant admin UI, if it has a page. */
 function entityHref(entry: AuditLogDto): string | null {
   if (entry.entity.type === 'user') return `/admin/users/${entry.entity.id}`;
-  if (entry.entity.type === 'role') return `/admin/roles/${entry.entity.id}`;
   if (entry.entity.type === 'client') return `/admin/clients/${entry.entity.id}`;
   if (entry.entity.type === 'vessel') return `/admin/vessels/${entry.entity.id}`;
   return null;

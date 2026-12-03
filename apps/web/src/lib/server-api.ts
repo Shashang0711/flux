@@ -45,6 +45,8 @@ export async function sessionWithPermission(
   ...permissions: PermissionKey[]
 ): Promise<{ session: SessionInfo; allowed: boolean }> {
   const session = await requireSession();
+  // The super admin sees every menu; tenant screens need an organisation to show.
+  if (session.user.isPlatformAdmin && !session.tenant) redirect('/platform/no-organisation');
   const allowed = permissions.every((p) => session.access.permissions.includes(p));
   return { session, allowed };
 }

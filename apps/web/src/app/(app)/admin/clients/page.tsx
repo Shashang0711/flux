@@ -15,9 +15,9 @@ export default async function ClientsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('client.view');
+  const { session, allowed } = await sessionWithPermission('clients.view');
   if (!allowed) return <Forbidden />;
-  const canManage = session.access.permissions.includes('client.manage');
+  const canManage = session.access.permissions.includes('clients.create');
 
   const params = readParams(await searchParams, ['q', 'status', 'page'] as const);
   const query = new URLSearchParams({ pageSize: '20' });

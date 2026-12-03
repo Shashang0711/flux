@@ -15,9 +15,9 @@ export default async function KitsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('lab-setup.view');
+  const { session, allowed } = await sessionWithPermission('kits.view');
   if (!allowed) return <Forbidden />;
-  const canManage = session.access.permissions.includes('lab-setup.manage');
+  const canManage = session.access.permissions.includes('kits.create');
   const params = readParams(await searchParams, ['q', 'serviceTypeId'] as const);
   const query = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => v && query.set(k, v));

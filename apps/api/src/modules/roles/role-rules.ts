@@ -85,14 +85,16 @@ export function assertGrantIsValid(
 }
 
 /**
- * Rule 2 (no privilege escalation): a user can only grant, through a role definition or a
- * role assignment, permissions they hold themselves.
+ * Rule 2 (no privilege escalation): a tenant user can only grant, through a role assignment,
+ * permissions they hold themselves. Role definitions are changed by platform admins only.
  */
 export function assertNoEscalation(
   actor: AuthUser,
   grant: Pick<RoleGrant, 'modules' | 'permissions'>,
   licensed: readonly ModuleKey[],
 ): void {
+  // The platform administrator defines tenants' roles and holds no tenant permissions itself.
+  if (actor.isPlatformAdmin) return;
   const granted = computeAccess(licensed, [
     {
       isActive: true,

@@ -8,7 +8,7 @@ import { ResultsGrid } from './results-grid';
 export const metadata: Metadata = { title: 'Batch results · FLUX' };
 
 export default async function BatchResultsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { session, allowed } = await sessionWithPermission('sample.view');
+  const { session, allowed } = await sessionWithPermission('batches.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const { data } = await loadOrNotFound<BatchResultsDto>(`/samples/batches/${id}/results`);
@@ -24,7 +24,7 @@ export default async function BatchResultsPage({ params }: { params: Promise<{ i
           This service type has no test parameters yet (Lab setup → Service types → Parameters).
         </p>
       ) : (
-        <ResultsGrid data={data} canTest={session.access.permissions.includes('sample.test')} />
+        <ResultsGrid data={data} canTest={session.access.permissions.includes('samples.edit')} />
       )}
     </>
   );

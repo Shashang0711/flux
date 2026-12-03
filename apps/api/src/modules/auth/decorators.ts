@@ -6,6 +6,7 @@ import type { AuthUser, AuthenticatedRequest, TenantContext } from './auth.types
 export const IS_PUBLIC_KEY = 'flux:public';
 export const REQUIRES_PLATFORM_ADMIN_KEY = 'flux:requires-platform-admin';
 export const REQUIRED_PERMISSIONS_KEY = 'flux:required-permissions';
+export const REQUIRED_ANY_PERMISSION_KEY = 'flux:required-any-permission';
 export const REQUIRED_MODULE_KEY = 'flux:required-module';
 export const CLIENT_USERS_KEY = 'flux:client-users';
 
@@ -23,6 +24,15 @@ export const RequirePlatformAdmin = (): Decorator => SetMetadata(REQUIRES_PLATFO
  */
 export const RequirePermission = (...permissions: [PermissionKey, ...PermissionKey[]]): Decorator =>
   SetMetadata(REQUIRED_PERMISSIONS_KEY, permissions);
+
+/**
+ * The caller must hold AT LEAST ONE of these permissions: for reads several menus share (e.g.
+ * the lab catalogue behind Service types, Kits and Bottle types). Checked in addition to
+ * @RequirePermission. Method-level overrides class-level.
+ */
+export const RequireAnyPermission = (
+  ...permissions: [PermissionKey, ...PermissionKey[]]
+): Decorator => SetMetadata(REQUIRED_ANY_PERMISSION_KEY, permissions);
 
 /**
  * Opens a route to client portal users. They are refused every other route (deny by default),

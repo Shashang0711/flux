@@ -36,7 +36,7 @@ const uuid = (name: string) => Param(name, ParseUUIDPipe);
  */
 @Controller()
 @RequireModule('vessels')
-@RequirePermission('vessel.view')
+@RequirePermission('vessels.view')
 export class OverridesController {
   constructor(private readonly overrides: OverridesService) {}
 
@@ -51,7 +51,7 @@ export class OverridesController {
   }
 
   @Put('relationships/:id/billing')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   setBilling(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -63,7 +63,7 @@ export class OverridesController {
   }
 
   @Post('relationships/:id/contacts')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   addContact(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -75,7 +75,7 @@ export class OverridesController {
   }
 
   @Patch('vessel-contacts/:id')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   updateContact(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -87,7 +87,7 @@ export class OverridesController {
   }
 
   @Delete('vessel-contacts/:id')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   removeContact(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -98,7 +98,7 @@ export class OverridesController {
   }
 
   @Put('relationships/:id/client-contacts/:contactId')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   setClientContactVisibility(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -112,7 +112,7 @@ export class OverridesController {
   }
 
   @Put('relationships/:id/notifications/:event')
-  @RequirePermission('vessel.manage')
+  @RequirePermission('vessels.edit')
   setNotification(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,

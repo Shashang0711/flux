@@ -46,7 +46,7 @@ export class CustomFieldsController {
   }
 
   @Post()
-  @RequirePermission('custom-field.manage')
+  @RequirePermission('custom-fields.create')
   create(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
@@ -58,7 +58,7 @@ export class CustomFieldsController {
   }
 
   @Patch(':id')
-  @RequirePermission('custom-field.manage')
+  @RequirePermission('custom-fields.edit')
   update(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,

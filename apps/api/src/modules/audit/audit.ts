@@ -35,7 +35,8 @@ export async function recordAudit(tx: Tx, entry: AuditEntry): Promise<void> {
     data: {
       tenantId: entry.tenantId,
       actorType: actor === null ? 'SYSTEM' : actor.isPlatformAdmin ? 'PLATFORM_ADMIN' : 'USER',
-      actorId: actor?.id ?? null,
+      // A platform admin working inside a tenant is recorded as themselves, not its proxy user.
+      actorId: actor?.platformActor?.id ?? actor?.id ?? null,
       actorName: actor?.name ?? null,
       actorEmail: actor?.email ?? null,
       action: entry.action,

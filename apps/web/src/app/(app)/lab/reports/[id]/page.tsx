@@ -16,22 +16,22 @@ import { ReviewPanel } from '../review-panel';
 export const metadata: Metadata = { title: 'Lab report · FLUX' };
 
 export default async function LabReportPage({ params }: { params: Promise<{ id: string }> }) {
-  const { session, allowed } = await sessionWithPermission('report.view');
+  const { session, allowed } = await sessionWithPermission('lab-reports.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const { data: report } = await loadOrNotFound<LabReportDto>(`/lab-reports/${id}`);
   const permissions = session.access.permissions;
   const canUpload =
-    permissions.includes('report.upload') &&
+    permissions.includes('lab-reports.edit') &&
     (report.status === 'SUBMITTED' || report.status === 'REJECTED');
-  const canReview = permissions.includes('report.review');
+  const canReview = permissions.includes('report-review.approve');
   const lastRejection = report.reviews.find((r) => r.decision === 'REJECTED');
-  const canPublish = permissions.includes('report.publish');
+  const canPublish = permissions.includes('publish.publish');
   const notifications =
     report.status === 'PUBLISHED'
       ? (await loadOrNotFound<NotificationDto[]>(`/lab-reports/${id}/notifications`)).data
       : [];
-  const history = permissions.includes('audit.view')
+  const history = permissions.includes('audit-log.view')
     ? (await loadOrNotFound<AuditLogDto[]>(`/audit-logs?entityId=${id}&pageSize=20`)).data
     : null;
 

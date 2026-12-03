@@ -1,37 +1,40 @@
 import type { Metadata } from 'next';
-import type { REFERENCE_LISTS, ReferenceItemDto } from '@flux/shared';
+import type { MasterTypeDto, ReferenceItemDto } from '@flux/shared';
 import { Forbidden } from '@/components/forbidden';
-import { ListTabs } from '@/components/list-tabs';
+import { MasterTypeSelect } from '@/components/masters/master-type-forms';
+import { MasterValues } from '@/components/masters/master-values';
+import styles from '@/components/masters/masters.module.css';
 import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
-import { ReferenceItemsManager } from '@/components/reference-items-manager';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
 
 export const metadata: Metadata = { title: 'Reference data · FLUX' };
 
-type ReferenceList = (typeof REFERENCE_LISTS)[number];
+const BASE = '/admin/reference-data';
 
+/** The organisation's view of Masters: FLUX values (hide/show) plus its own values. */
 export default async function ReferenceDataPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('reference-data.manage');
+  const { allowed } = await sessionWithPermission('reference-data.view');
   if (!allowed) return <Forbidden />;
 
-  const { data: lists } = await loadOrNotFound<ReferenceList[]>('/reference-data');
-  if (lists.length === 0) {
+  const { data: types } = await loadOrNotFound<MasterTypeDto[]>('/reference-data');
+  if (types.length === 0) {
     return (
       <>
         <PageHeader title="Reference data" />
-        <p className="card muted">Your organisation has no modules that use reference data yet.</p>
+        <p className="card muted">No lists are available to your organisation yet.</p>
       </>
     );
   }
-  const requested = readParams(await searchParams, ['list'] as const).list;
-  const list = lists.find((l) => l.key === requested) ?? lists[0]!;
+  const params = readParams(await searchParams, ['type', 'list'] as const);
+  const requested = params.type ?? params.list;
+  const type = types.find((t) => t.key === requested) ?? types[0]!;
   const { data: items } = await loadOrNotFound<ReferenceItemDto[]>(
-    `/reference-data/${list.key}?view=all`,
+    `/reference-data/${type.key}?view=all`,
   );
 
   return (
@@ -40,14 +43,21 @@ export default async function ReferenceDataPage({
         title="Reference data"
         description="FLUX provides standard values for each list. Hide the ones you don’t use and add your own."
       />
-      <ListTabs basePath="/admin/reference-data" param="list" active={list.key} tabs={lists} />
-      <p className="muted" style={{ marginTop: 0 }}>
-        {list.description}
-      </p>
-      <ReferenceItemsManager
+      <div className={styles.toolbar}>
+        <label className="stack" style={{ gap: 6 }}>
+          <span className="field-label">List</span>
+          <MasterTypeSelect types={types} current={type.key} basePath={BASE} />
+        </label>
+      </div>
+      {type.description && (
+        <p className="muted" style={{ marginTop: 0 }}>
+          {type.description}
+        </p>
+      )}
+      <MasterValues
         mode="tenant"
-        apiPath={`/reference-data/${list.key}`}
-        itemName={list.itemName}
+        apiPath={`/reference-data/${type.key}`}
+        type={type}
         items={items}
         canManage
       />

@@ -92,11 +92,17 @@ export type UserListFilter = z.infer<typeof userListFilterSchema>;
 /** The signed-in user and their tenant context, from GET /auth/me. */
 export interface SessionInfo {
   user: UserDto;
-  /** Null for platform administrators. */
+  /**
+   * The user's organisation. For a platform administrator: the tenant they are working inside,
+   * or null in platform administration.
+   */
   tenant: { id: string; slug: string; name: string } | null;
   /** Modules the tenant can use (core + licensed). Empty for platform admins. */
   modules: string[];
-  /** What this user may do, from their roles. Empty for platform admins. */
+  /**
+   * What this user may do, from their roles. Platform admins working inside a tenant have full
+   * access to it (like its Administrator role); otherwise empty for them.
+   */
   access: SessionAccess;
   /** Client portal users only: their client. */
   client: { id: string; code: string; name: string } | null;

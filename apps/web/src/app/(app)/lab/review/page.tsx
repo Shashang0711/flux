@@ -14,7 +14,7 @@ export default async function ReviewPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('report.review');
+  const { allowed } = await sessionWithPermission('report-review.view');
   if (!allowed) return <Forbidden />;
   const params = readParams(await searchParams, ['q', 'page'] as const);
   const query = new URLSearchParams({ status: 'SUBMITTED', pageSize: '25' });

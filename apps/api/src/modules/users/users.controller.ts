@@ -34,7 +34,7 @@ const listQuerySchema = pageQuerySchema.extend(userListFilterSchema.shape);
 
 /** Users of the caller's own tenant. Reads need user.view; changes need user.manage. */
 @Controller('users')
-@RequirePermission('user.view')
+@RequirePermission('users.view')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
@@ -55,7 +55,7 @@ export class UsersController {
   }
 
   @Post()
-  @RequirePermission('user.manage')
+  @RequirePermission('users.create')
   create(
     @CurrentTenant() tenant: TenantContext,
     @Body(new ZodValidationPipe(createUserSchema)) body: z.output<typeof createUserSchema>,
@@ -65,7 +65,7 @@ export class UsersController {
   }
 
   @Patch(':id')
-  @RequirePermission('user.manage')
+  @RequirePermission('users.edit')
   update(
     @CurrentTenant() tenant: TenantContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -76,7 +76,7 @@ export class UsersController {
   }
 
   @Put(':id/roles')
-  @RequirePermission('user.manage')
+  @RequirePermission('users.edit')
   setRoles(
     @CurrentTenant() tenant: TenantContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -87,7 +87,7 @@ export class UsersController {
   }
 
   @Post(':id/reset-password')
-  @RequirePermission('user.manage')
+  @RequirePermission('users.edit')
   @HttpCode(HttpStatus.NO_CONTENT)
   async resetPassword(
     @CurrentTenant() tenant: TenantContext,

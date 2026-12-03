@@ -18,7 +18,13 @@ import type { z } from 'zod';
 import { Paginated, pageQuerySchema } from '../../common/pagination/pagination';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
-import { CurrentTenant, CurrentUser, RequireModule, RequirePermission } from '../auth/decorators';
+import {
+  CurrentTenant,
+  CurrentUser,
+  RequireModule,
+  RequireAnyPermission,
+  RequirePermission,
+} from '../auth/decorators';
 import { SamplesService } from './samples.service';
 
 type Out<T extends z.ZodType> = z.output<T>;
@@ -29,12 +35,12 @@ const sampleListQuery = pageQuerySchema.extend(sampleListQuerySchema.shape);
 /** Sample Management module: reads need sample.view, registration sample.register. */
 @Controller('samples')
 @RequireModule('samples')
-@RequirePermission('sample.view')
+@RequireAnyPermission('testing.view', 'batches.view', 'samples.view')
 export class SamplesController {
   constructor(private readonly samples: SamplesService) {}
 
   @Get('registration-draft')
-  @RequirePermission('sample.register')
+  @RequirePermission('batches.create')
   draft(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -46,7 +52,7 @@ export class SamplesController {
 
   /** Registers the kits as one batch, one sample per kit, in a single transaction. */
   @Post('batches')
-  @RequirePermission('sample.register')
+  @RequirePermission('batches.create')
   register(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -56,7 +62,7 @@ export class SamplesController {
   }
 
   @Get('receive-register-options')
-  @RequirePermission('sample.register', 'receiving.receive')
+  @RequirePermission('batches.create', 'receiving.create')
   receiveRegisterOptions(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,
@@ -66,7 +72,7 @@ export class SamplesController {
 
   /** Receive & Register: receive a package's kits and register them as one batch, atomically. */
   @Post('receive-and-register')
-  @RequirePermission('sample.register', 'receiving.receive')
+  @RequirePermission('batches.create', 'receiving.create')
   receiveAndRegister(
     @CurrentTenant() t: TenantContext,
     @CurrentUser() u: AuthUser,

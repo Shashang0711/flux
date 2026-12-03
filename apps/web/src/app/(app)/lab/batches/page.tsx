@@ -14,7 +14,7 @@ export default async function BatchesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('sample.view');
+  const { allowed } = await sessionWithPermission('batches.view');
   if (!allowed) return <Forbidden />;
   const params = readParams(await searchParams, ['q', 'page'] as const);
   const query = new URLSearchParams({ pageSize: '20' });

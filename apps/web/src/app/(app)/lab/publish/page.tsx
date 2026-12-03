@@ -14,7 +14,7 @@ export default async function PublishPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('report.publish');
+  const { allowed } = await sessionWithPermission('publish.view');
   if (!allowed) return <Forbidden />;
   const params = readParams(await searchParams, ['q', 'page'] as const);
   const query = new URLSearchParams({ status: 'READY_TO_PUBLISH', pageSize: '25' });

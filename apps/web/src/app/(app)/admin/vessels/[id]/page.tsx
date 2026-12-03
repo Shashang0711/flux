@@ -30,11 +30,11 @@ export default async function VesselPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('vessel.view');
+  const { session, allowed } = await sessionWithPermission('vessels.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const permissions = session.access.permissions;
-  const canManage = permissions.includes('vessel.manage');
+  const canManage = permissions.includes('vessels.edit');
   const tabs = [
     { key: 'overview', name: 'Overview' },
     ...(session.modules.includes('clients')
@@ -45,7 +45,7 @@ export default async function VesselPage({
           { key: 'notifications', name: 'Notifications' },
         ]
       : []),
-    ...(permissions.includes('audit.view') ? [{ key: 'audit', name: 'Audit' }] : []),
+    ...(permissions.includes('audit-log.view') ? [{ key: 'audit', name: 'Audit' }] : []),
   ];
   const {
     tab: requested,
@@ -109,7 +109,7 @@ export default async function VesselPage({
             ).data
           }
           options={
-            canManage && permissions.includes('client.view')
+            canManage && permissions.includes('clients.view')
               ? {
                   clients: (
                     await loadOrNotFound<ClientSummaryDto[]>('/clients?status=ACTIVE&pageSize=100')
@@ -123,7 +123,7 @@ export default async function VesselPage({
               : null
           }
           canManage={canManage}
-          canManageFleets={permissions.includes('fleet.manage')}
+          canManageFleets={permissions.includes('vessels.edit')}
           showEnded={Boolean(ended)}
         />
       )}

@@ -9,12 +9,12 @@ import { VesselForm } from '../vessel-form';
 export const metadata: Metadata = { title: 'New vessel · FLUX' };
 
 export default async function NewVesselPage() {
-  const { session, allowed } = await sessionWithPermission('vessel.manage');
+  const { session, allowed } = await sessionWithPermission('vessels.create');
   if (!allowed) return <Forbidden />;
   const options = await loadVesselFormOptions();
   // Optional client link on create (design pack: Client and Fleet dropdowns on Create New Ship).
   const linkOptions =
-    session.modules.includes('clients') && session.access.permissions.includes('client.view')
+    session.modules.includes('clients') && session.access.permissions.includes('clients.view')
       ? {
           clients: (await loadOrNotFound<ClientSummaryDto[]>('/clients?status=ACTIVE&pageSize=100'))
             .data,

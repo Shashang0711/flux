@@ -32,7 +32,8 @@ const EMAIL_TAKEN = () =>
 const AUDITED_FIELDS = ['name', 'email', 'status'] as const;
 
 /** Staff only: client portal users are managed on their client's page (PortalUsersService). */
-const STAFF = { clientId: null } satisfies Prisma.UserWhereInput;
+/** Staff of the tenant: not client portal users, nor its hidden "FLUX platform" user. */
+const STAFF = { clientId: null, isPlatformProxy: false } satisfies Prisma.UserWhereInput;
 
 /**
  * Users of the caller's tenant. Every query runs through TenantDb, so row-level security

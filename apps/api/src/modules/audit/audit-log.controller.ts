@@ -15,7 +15,7 @@ const listQuerySchema = pageQuerySchema.extend(auditListFilterSchema.shape);
 
 /** Read-only: entries are written by the services that make the changes. */
 @Controller('audit-logs')
-@RequirePermission('audit.view')
+@RequirePermission('audit-log.view')
 export class AuditLogController {
   constructor(private readonly audit: AuditLogService) {}
 

@@ -7,7 +7,7 @@ import { AirwayBillForm } from '../kit-forms';
 export const metadata: Metadata = { title: 'New airway bill · FLUX' };
 
 export default async function NewAirwayBillPage() {
-  const { allowed } = await sessionWithPermission('receiving.receive');
+  const { allowed } = await sessionWithPermission('receiving.create');
   if (!allowed) return <Forbidden />;
   return (
     <>

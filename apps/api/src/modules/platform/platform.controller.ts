@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -26,7 +28,7 @@ import { Paginated, pageQuerySchema } from '../../common/pagination/pagination';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import { AuditLogService } from '../audit/audit-log.service';
 import type { AuthUser } from '../auth/auth.types';
-import { CurrentUser, RequirePlatformAdmin } from '../auth/decorators';
+import { CurrentSessionId, CurrentUser, RequirePlatformAdmin } from '../auth/decorators';
 import { TenantsService } from './tenants.service';
 
 const listQuerySchema = pageQuerySchema.extend(tenantListFilterSchema.shape);
@@ -82,6 +84,30 @@ export class PlatformController {
     @CurrentUser() actor: AuthUser,
   ): Promise<TenantDto> {
     return this.tenants.setModules(id, body.modules, actor);
+  }
+
+  /**
+   * Work inside the tenant with full access (all its menus), in this session. Records the
+   * platform admin create there are owned by the tenant's hidden "FLUX platform" user.
+   */
+  @Post('tenants/:id/enter')
+  @HttpCode(HttpStatus.OK)
+  enter(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentSessionId() sessionId: string,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<TenantDto> {
+    return this.tenants.enter(id, sessionId, actor);
+  }
+
+  /** Work inside the lab's own organisation (created on first use). */
+  @Post('enter-default')
+  @HttpCode(HttpStatus.OK)
+  enterDefault(
+    @CurrentSessionId() sessionId: string,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<TenantDto> {
+    return this.tenants.enterDefault(sessionId, actor);
   }
 
   /** Organisation-level history of a tenant (not its internal activity). */

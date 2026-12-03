@@ -43,7 +43,8 @@ after first sign-in (`POST /api/v1/auth/change-password`).
 
 The platform admin then creates tenants, each with its first tenant admin, via
 `POST /api/v1/platform/tenants`. That first user holds the tenant's built-in Administrator role
-and manages the organisation's users and roles from there.
+and manages the organisation's users from there. Roles (what each role can access) are defined
+by the platform admin only, under **Tenants → Roles & permissions**.
 
 ## Scripts (from the repo root)
 
@@ -106,14 +107,15 @@ renders the shell: a sidebar built from `lib/navigation.ts`, showing only what t
 | -------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `/`                              | Everyone signed in                      | Dashboard                                                                                             |
 | `/account`                       | Everyone signed in                      | Profile and change password                                                                           |
-| `/platform/tenants/...`          | Platform admins                         | Tenants: list, create, modules, suspend                                                               |
+| `/platform/organisation`         | Platform admins                         | Organisation settings: the lab organisation’s name, modules and access                                |
 | `/admin/users/...`               | `user.view`                             | Users: list, create, roles, disable, reset                                                            |
-| `/admin/roles/...`               | `role.view`                             | Roles: tabs from the spec, clone                                                                      |
+| `/platform/roles`                | Platform admins                         | Roles of the lab organisation                                                                         |
+| `/platform/tenants/:id/roles/…`  | Platform admins                         | A tenant's roles: create, tabs from the spec, clone                                                   |
 | `/admin/vessels/...`             | `vessel.view`                           | Vessels: list, create (duplicate-IMO guidance), Overview, Audit                                       |
 | `/admin/vessels/:id?tab=clients` | `vessel.view`                           | Vessel’s client relationships: link, primary, fleet, end                                              |
 | `/admin/clients/...`             | `client.view`                           | Clients: grid, create, Overview / Addresses / Contacts / Billing Parties / Notifications / Audit tabs |
 | `/admin/vessels/:id?tab=billing` | `vessel.view`                           | Vessel's Billing / Contacts / Notifications overrides, per client link (`&link=`)                     |
-| `/admin/reference-data`          | `reference-data.manage`                 | Hide FLUX defaults, add own items                                                                     |
+| `/admin/reference-data`          | `reference-data.manage`                 | Masters for the organisation: hide FLUX values, add/edit/delete own                                   |
 | `/admin/custom-fields`           | `custom-field.manage`                   | Define custom fields per record type                                                                  |
 | `/admin/lab/service-types/...`   | `lab-setup.view`                        | Categories and service types; General / Registration fields / Preview / Kits / Audit                  |
 | `/admin/lab/kits/...`            | `lab-setup.view`                        | Kits: service types, bottles, variants (own bottles), audit                                           |
@@ -132,7 +134,7 @@ renders the shell: a sidebar built from `lib/navigation.ts`, showing only what t
 | `/lab/review`                    | `report.review`                         | Report review: reports awaiting a decision                                                            |
 | `/lab/publish`                   | `report.publish`                        | Reports ready to publish; publish from the report page                                                |
 | `/admin/audit`                   | `audit.view`                            | Audit log with filters                                                                                |
-| `/platform/reference-data`       | Platform admins                         | Manage FLUX default reference data                                                                    |
+| `/platform/masters`              | Platform admins                         | Masters: master types and their values (add, edit, delete)                                            |
 | `/platform/audit`                | Platform admins                         | Platform-level audit log                                                                              |
 
 Conventions for new screens:
@@ -207,12 +209,36 @@ optional ones are licensed per tenant by the platform admin. Guard endpoints wit
 migrating role. The API must connect as the role that owns the tables, so system queries bypass
 RLS while tenant queries switch to `flux_app`.
 
+## Platform admins working inside a tenant
+
+- The super admin (platform admin) always works inside **the lab's own organisation**: the
+  oldest organisation, created automatically as "Laboratory" (every module licensed) the first
+  time the super admin signs in if none exists; edit it under **Platform → Organisation settings**. There is no organisation switcher: every menu
+  (Clients, Vessels, Samples, Lab setup, Administration) shows the lab's data, next to the
+  platform menus. The lab's customers use the **client portal**. API:
+  `POST /api/v1/platform/enter-default`; stored per session (`sessions.acting_tenant_id`).
+- Records created there belong to the tenant's hidden **FLUX platform** user
+  (`users.is_platform_proxy`, one per tenant, created on first entry), so every "created by"
+  reference stays inside the tenant. That user cannot sign in and never appears in user lists.
+- The audit log stores the real platform admin as the actor (`PLATFORM_ADMIN`); tenants see
+  "FLUX platform". Entering a tenant is itself audited (`tenant.entered`).
+- Tenant users only get what their roles grant; the platform admin defines those roles.
+
 ## Roles and permissions
 
-- **Catalogue in code.** `PERMISSIONS` and `PORTALS` in `@flux/shared` (e.g. `vessel.view`,
-  `sample.register`, `report.publish`), each permission belonging to a module. Tenants combine
-  them into their own roles; they cannot invent keys. Keys are stored in the database: add or
-  retire, never rename.
+- **Per-menu permissions.** `PERMISSION_MENUS` in `@flux/shared`: every sidebar menu has View
+  plus the actions it really supports (Create, Edit, Delete, Approve / reject, Publish); keys are
+  `<menu>.<action>`, e.g. `clients.edit`, `batches.create`, `report-review.approve`. Any action
+  implies View of its menu. Each menu belongs to a module. The role editor shows them as a grid
+  per module (menus × actions). Keys are stored in the database: add or retire, never rename
+  (M22 converted the earlier module-wide keys such as `client.manage`).
+- Guard endpoints with `@RequirePermission('<key>', …)` (all required) and, for reads several
+  menus share, `@RequireAnyPermission(…)` (at least one).
+- **Roles are defined by the platform admin.** Each tenant has its own roles, but only the
+  platform admin creates, edits and clones them (`/api/v1/platform/tenants/:id/roles`,
+  `/platform/tenants/:id/roles` in the web app). Tenants have no Roles screen: users with
+  `user.manage` pick from these roles on each user's page. Tenants see platform changes
+  in their audit log as "FLUX platform".
 - **Roles** (per tenant) have the tabs from the specification: Portal Access, Module Access,
   Role Permissions and Assigned Users, and can be cloned with copy options. Roles are deactivated,
   never deleted.
@@ -221,33 +247,41 @@ RLS while tenant queries switch to `flux_app`.
   It is computed on every request, so changes take effect immediately.
 - **Administrator** is a built-in role in every tenant: everything licensed, all internal portals.
   It cannot be edited or deactivated, and the tenant always keeps at least one active user in it.
-- **No privilege escalation.** Nobody can grant permissions they do not hold, whether by editing a
-  role or by assigning one (including the Administrator role).
+- **No privilege escalation.** A tenant user cannot assign a role granting permissions they do not
+  hold (including the Administrator role).
 - Guard endpoints with `@RequirePermission('<key>')` (all listed keys required). Combine with
   `@RequireModule` where the whole controller belongs to an optional module.
 
-## Reference data
+## Masters (reference data)
 
-Hybrid lists (vessel types, classification societies, vessel relationship types, …) live in one
-generic table, `reference_items`; the lists themselves are `REFERENCE_LISTS` in `@flux/shared`.
-**Adding a list needs no migration**: add it to the catalogue and seed its defaults.
+Every kind of dropdown value (Status, Priority, Vessel Type, Contact Type, Service Type,
+Notification Type/Channel/Frequency, Recipient Type, Payment Terms, Price/Tax/Document/Report/
+Reminder/Authentication/Portal/Audit Event Type, Bulk Action Type, ...) is managed on one page:
+**Platform → Masters** (super admin). Nothing is hard-coded: both the **master types** and their
+**values** are data, and can be added, edited and deleted.
 
-- **FLUX defaults** (`tenant_id` NULL) are managed by platform admins (Platform → Reference data)
-  and visible to every tenant. `prisma/reference-defaults.ts` holds the seeded defaults; the seed
-  only creates missing items and never overwrites edits.
-- **Tenant items** are each organisation's own additions (Admin → Reference data,
-  `reference-data.manage`). Tenants can also **hide** a FLUX default they don't use; hiding is
-  per tenant. Defaults themselves can never be changed by a tenant (RLS: tenants may read
-  defaults but write only their own rows; a trigger allows hiding only defaults).
-- Codes are unique per list within each scope, ignoring case, and a tenant item may not reuse a
-  default's code.
-- Items are deactivated, never deleted. `GET /reference-data/:list` returns active, non-hidden
-  items for dropdowns; `?view=all` returns everything for management screens.
-- A list is available to a tenant only if its module is licensed.
-- Domain tables should reference items with a composite foreign key `(…_id, list_key)` →
-  `reference_items (id, list_key)` so a vessel can only point at a vessel type.
-- Tenant changes go to the tenant's audit log; changes to defaults go to the **platform audit
-  log** (`audit_logs.tenant_id` NULL, invisible to tenants; Platform → Audit log).
+- **Master types** (`master_types`): code (e.g. `LAB_TYPES`, stored as `lab-types`), name,
+  description, the module an organisation needs to see it (or every organisation), _uses
+  categories_, _supports grouping_, active, order, and **extra fields** every value carries
+  (yes/no, text or dropdown; e.g. Contact Type → _Assignable_, Recipient Type → _Source_).
+  The defaults from the Type Master specification are created **once** by the M21 migration, so
+  deleted ones never come back.
+- **System types** (`vessel-type`, `classification-society`, `vessel-relationship-type`) are used
+  by FLUX's own code: they cannot be deleted or deactivated and their code is fixed.
+- **Values** (`reference_items`): FLUX defaults (`tenant_id` NULL) and each organisation's own
+  values (Admin → Reference data, `reference-data.manage`). Values have a group and a category
+  when their type uses them, and the type's extra fields (`attributes`, validated against the
+  type). Organisations can **hide** a FLUX default; they cannot change or delete one (RLS).
+- **Deleting** a value is refused while a record uses it (deactivate it instead). Deleting a
+  master type deletes its FLUX default values; it is refused while organisations have values of
+  their own in it.
+- Codes are unique per type within each scope, ignoring case; an organisation's value may not
+  reuse a default's code. `GET /reference-data/:list` returns active, non-hidden values for
+  dropdowns; `?view=all` returns everything.
+- Domain tables should reference values with a composite foreign key `(…_id, list_key)` →
+  `reference_items (id, list_key)` so e.g. a vessel can only point at a vessel type.
+- Organisation changes go to its audit log; changes to master types and defaults go to the
+  **platform audit log** (Platform → Audit log).
 
 ## Clients
 
@@ -612,13 +646,15 @@ When adding a feature that changes data:
 | `POST /api/v1/users/:id/reset-password`                                                                   | `user.manage`                               | Set a new password; ends their sessions                                                                     |
 | `GET /api/v1/access/catalogue`                                                                            | `role.view`                                 | Licensed modules, portals and permissions                                                                   |
 | `GET /api/v1/roles`                                                                                       | `role.view`                                 | List roles (`q`, `isActive`)                                                                                |
-| `POST /api/v1/roles`                                                                                      | `role.manage`                               | Create role with portals, modules, permissions                                                              |
+| `POST /api/v1/platform/tenants/:tenantId/roles`                                                           | Platform admin                              | Create role with portals, modules, permissions                                                              |
 | `GET /api/v1/roles/:id`                                                                                   | `role.view`                                 | Read role and its access                                                                                    |
-| `PATCH /api/v1/roles/:id`                                                                                 | `role.manage`                               | Name, description, default portal, active                                                                   |
-| `PUT /api/v1/roles/:id/portals`                                                                           | `role.manage`                               | Portal Access tab                                                                                           |
-| `PUT /api/v1/roles/:id/modules`                                                                           | `role.manage`                               | Module Access tab                                                                                           |
-| `PUT /api/v1/roles/:id/permissions`                                                                       | `role.manage`                               | Role Permissions tab                                                                                        |
-| `POST /api/v1/roles/:id/clone`                                                                            | `role.manage`                               | Clone with copy options                                                                                     |
+| `PATCH /api/v1/platform/tenants/:tenantId/roles/:id`                                                      | Platform admin                              | Name, description, default portal, active                                                                   |
+| `PUT /api/v1/platform/tenants/:tenantId/roles/:id/portals`                                                | Platform admin                              | Portal Access tab                                                                                           |
+| `PUT /api/v1/platform/tenants/:tenantId/roles/:id/modules`                                                | Platform admin                              | Module Access tab                                                                                           |
+| `PUT /api/v1/platform/tenants/:tenantId/roles/:id/permissions`                                            | Platform admin                              | Role Permissions tab                                                                                        |
+| `POST /api/v1/platform/tenants/:tenantId/roles/:id/clone`                                                 | Platform admin                              | Clone with copy options                                                                                     |
+| `GET /api/v1/platform/tenants/:tenantId/roles[/:id[/users]]`                                              | Platform admin                              | List, read a tenant's roles and their users                                                                 |
+| `GET /api/v1/platform/tenants/:tenantId/access/catalogue`                                                 | Platform admin                              | What the tenant's roles can grant                                                                           |
 | `GET /api/v1/roles/:id/users`                                                                             | `role.view`                                 | Assigned Users tab                                                                                          |
 | `POST /api/v1/roles/:id/users`                                                                            | `user.manage`                               | Assign users                                                                                                |
 | `DELETE /api/v1/roles/:id/users/:userId`                                                                  | `user.manage`                               | Unassign a user                                                                                             |
@@ -631,11 +667,14 @@ When adding a feature that changes data:
 | `PATCH /api/v1/platform/tenants/:id`                                                                      | Platform admin                              | Rename, suspend or reactivate                                                                               |
 | `PUT /api/v1/platform/tenants/:id/modules`                                                                | Platform admin                              | Set licensed optional modules                                                                               |
 | `GET /api/v1/platform/audit-logs`                                                                         | Platform admin                              | Platform-level audit entries                                                                                |
+| `GET/POST/PATCH/DELETE /api/v1/platform/master-types[/:list]`                                             | Platform admin                              | Master types                                                                                                |
 | `GET/POST /api/v1/platform/reference-data/:list`                                                          | Platform admin                              | List / add FLUX defaults                                                                                    |
+| `DELETE /api/v1/platform/reference-data/:list/:id`                                                        | Platform admin                              | Delete a FLUX default (refused while in use)                                                                |
 | `PATCH /api/v1/platform/reference-data/:list/:id`                                                         | Platform admin                              | Edit / deactivate a FLUX default                                                                            |
 | `GET /api/v1/reference-data`                                                                              | Signed in (tenant)                          | Lists available to the organisation                                                                         |
 | `GET /api/v1/reference-data/:list`                                                                        | Signed in (tenant)                          | Items (`view=usable` default, or `all`)                                                                     |
 | `POST /api/v1/reference-data/:list`                                                                       | `reference-data.manage`                     | Add an own item                                                                                             |
+| `DELETE /api/v1/reference-data/:list/:id`                                                                 | `reference-data.manage`                     | Delete an own value (refused while in use)                                                                  |
 | `PATCH /api/v1/reference-data/:list/:id`                                                                  | `reference-data.manage`                     | Edit / deactivate an own item                                                                               |
 | `PUT /api/v1/reference-data/:list/:id/visibility`                                                         | `reference-data.manage`                     | Hide or show a FLUX default                                                                                 |
 | `GET /api/v1/clients`                                                                                     | `client.view`                               | List (`q`, `status`)                                                                                        |

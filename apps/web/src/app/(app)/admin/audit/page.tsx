@@ -19,7 +19,7 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { session, allowed } = await sessionWithPermission('audit.view');
+  const { session, allowed } = await sessionWithPermission('audit-log.view');
   if (!allowed) return <Forbidden />;
 
   const params = readParams(await searchParams, [

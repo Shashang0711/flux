@@ -80,7 +80,7 @@ export default async function SampleUpdatePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { allowed } = await sessionWithPermission('report.view');
+  const { allowed } = await sessionWithPermission('sample-update.view');
   if (!allowed) return <Forbidden />;
   const cookieTz = decodeURIComponent((await cookies()).get(TIME_ZONE_COOKIE)?.value ?? '');
   const timeZone = cookieTz && isTimeZone(cookieTz) ? cookieTz : 'UTC';

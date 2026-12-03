@@ -43,7 +43,8 @@ export class AuthService {
 
     // Same message and similar timing for unknown email, wrong password and disabled account,
     // so the response does not reveal which accounts exist.
-    if (!user) {
+    // A tenant's hidden "FLUX platform" user never signs in: treat it as unknown.
+    if (!user || user.isPlatformProxy) {
       await verifyAgainstDummy(credentials.password);
       // Logged without the address (personal data, and often a typo of a real one).
       this.logger.warn(`Sign-in failed: unknown account (request ${meta.requestId ?? '-'})`);
@@ -113,8 +114,9 @@ export class AuthService {
 
   /** Session details; access was already computed by AuthGuard for this request. */
   async me(auth: AuthUser): Promise<SessionInfo> {
+    // A platform admin working inside a tenant: themselves, in that tenant.
     const user = await this.prisma.user.findUnique({
-      where: { id: auth.id },
+      where: { id: auth.platformActor?.id ?? auth.id },
       include: {
         ...USER_ROLES_INCLUDE,
         tenant: { select: { id: true, slug: true, name: true } },
@@ -122,7 +124,13 @@ export class AuthService {
       },
     });
     if (!user) throw AppException.unauthenticated();
-    const { tenant, client } = user;
+    const { client } = user;
+    const tenant = auth.platformActor
+      ? await this.prisma.tenant.findUnique({
+          where: { id: auth.tenantId! },
+          select: { id: true, slug: true, name: true },
+        })
+      : user.tenant;
     return {
       user: toUserDto(user),
       tenant: tenant ? { id: tenant.id, slug: tenant.slug, name: tenant.name } : null,
@@ -138,7 +146,7 @@ export class AuthService {
     currentSessionId: string,
     body: ChangePasswordRequest,
   ): Promise<void> {
-    const userId = actor.id;
+    const userId = actor.platformActor?.id ?? actor.id;
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !(await verifyPassword(user.passwordHash, body.currentPassword))) {
       throw new AppException(

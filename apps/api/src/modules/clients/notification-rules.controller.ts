@@ -14,7 +14,7 @@ import { NotificationRulesService } from './notification-rules.service';
 /** The client's notification rules: reads need client.view, changes client.manage. */
 @Controller('clients/:id/notification-rules')
 @RequireModule('clients')
-@RequirePermission('client.view')
+@RequirePermission('clients.view')
 export class NotificationRulesController {
   constructor(private readonly rules: NotificationRulesService) {}
 
@@ -27,7 +27,7 @@ export class NotificationRulesController {
   }
 
   @Put(':event')
-  @RequirePermission('client.manage')
+  @RequirePermission('clients.edit')
   set(
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,

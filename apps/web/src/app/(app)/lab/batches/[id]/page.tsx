@@ -14,19 +14,19 @@ import { ReportTable, UploadReportForm } from '../../reports/report-forms';
 export const metadata: Metadata = { title: 'Batch · FLUX' };
 
 export default async function BatchPage({ params }: { params: Promise<{ id: string }> }) {
-  const { session, allowed } = await sessionWithPermission('sample.view');
+  const { session, allowed } = await sessionWithPermission('batches.view');
   if (!allowed) return <Forbidden />;
   const { id } = await params;
   const { data: batch } = await loadOrNotFound<BatchDto>(`/samples/batches/${id}`);
   const batchFields = batch.fields.filter((f) => f.scope === 'BATCH');
   const sampleFields = batch.fields.filter((f) => f.scope === 'SAMPLE');
   const permissions = session.access.permissions;
-  const canSeeReports = permissions.includes('report.view');
-  const canUpload = permissions.includes('report.upload');
+  const canSeeReports = permissions.includes('lab-reports.view');
+  const canUpload = permissions.includes('lab-reports.create');
   const reports = canSeeReports
     ? (await loadOrNotFound<LabReportSummaryDto[]>(`/lab-reports?batchId=${id}&pageSize=50`)).data
     : [];
-  const history = session.access.permissions.includes('audit.view')
+  const history = session.access.permissions.includes('audit-log.view')
     ? (await loadOrNotFound<AuditLogDto[]>(`/audit-logs?entityId=${id}&pageSize=20`)).data
     : null;
 
