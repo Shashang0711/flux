@@ -28,6 +28,11 @@ const REF_SELECT = { select: { id: true, code: true, name: true } } as const;
 const VESSEL_INCLUDE = {
   vesselType: REF_SELECT,
   classificationSociety: REF_SELECT,
+  relationships: {
+    where: { status: 'ACTIVE' },
+    orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+    select: { client: REF_SELECT },
+  },
 } satisfies Prisma.VesselInclude;
 
 type VesselRow = Prisma.VesselGetPayload<{ include: typeof VESSEL_INCLUDE }>;
@@ -55,12 +60,15 @@ const REFERENCES = [
 ] as const;
 
 function toSummary(v: VesselRow): VesselSummaryDto {
+  // A client can be linked twice (e.g. as owner and as manager): list it once.
+  const clients = new Map(v.relationships.map((r) => [r.client.id, r.client]));
   return {
     id: v.id,
     code: v.code,
     name: v.name,
     imoNumber: v.imoNumber,
     vesselType: v.vesselType as VesselReferenceDto | null,
+    clients: [...clients.values()],
     status: v.status,
     createdAt: v.createdAt.toISOString(),
     updatedAt: v.updatedAt.toISOString(),
@@ -100,6 +108,14 @@ export class VesselsService {
     const where: Prisma.VesselWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.vesselTypeId ? { vesselTypeId: query.vesselTypeId } : {}),
+      ...(query.assignment
+        ? {
+            relationships:
+              query.assignment === 'assigned'
+                ? { some: { status: 'ACTIVE' } }
+                : { none: { status: 'ACTIVE' } },
+          }
+        : {}),
       ...(q
         ? {
             OR: [
@@ -168,6 +184,7 @@ export class VesselsService {
             actor,
             'relationship.',
           );
+          return toVesselDto(await this.find(tx, vessel.id));
         }
         return toVesselDto(vessel);
       } catch (error) {

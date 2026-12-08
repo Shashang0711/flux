@@ -39,6 +39,8 @@ export interface VesselSummaryDto {
   name: string;
   imoNumber: string | null;
   vesselType: VesselReferenceDto | null;
+  /** Clients with an active relationship, the primary one first; empty = not assigned. */
+  clients: VesselReferenceDto[];
   status: VesselStatus;
   createdAt: string;
   updatedAt: string;
@@ -140,5 +142,7 @@ export const vesselListFilterSchema = z.object({
   q: z.string().trim().max(200).optional(),
   status: z.enum([VesselStatus.ACTIVE, VesselStatus.INACTIVE]).optional(),
   vesselTypeId: z.uuid().optional(),
+  /** Whether the vessel has an active relationship with any client. */
+  assignment: z.enum(['assigned', 'unassigned']).optional(),
 });
 export type VesselListFilter = z.infer<typeof vesselListFilterSchema>;

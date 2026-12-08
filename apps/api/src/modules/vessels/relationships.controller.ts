@@ -10,6 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  assignVesselsSchema,
   createFleetSchema,
   createRelationshipSchema,
   endRelationshipSchema,
@@ -21,6 +22,7 @@ import {
   type VesselRelationshipDto,
 } from '@flux/shared';
 import type { z } from 'zod';
+import { Paginated, pageQuerySchema } from '../../common/pagination/pagination';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
 import { CurrentTenant, CurrentUser, RequireModule, RequirePermission } from '../auth/decorators';
@@ -30,6 +32,7 @@ import { RelationshipsService, assertClientsModule } from './relationships.servi
 const body = <T extends z.ZodType>(schema: T) => Body(new ZodValidationPipe(schema));
 const uuid = (name: string) => Param(name, ParseUUIDPipe);
 const statusQuery = Query(new ZodValidationPipe(relationshipListQuerySchema));
+const clientVesselsQuerySchema = pageQuerySchema.extend(relationshipListQuerySchema.shape);
 
 /**
  * Vessel–client relationships and fleets. Need the Vessels module (and Clients, checked per
@@ -52,7 +55,7 @@ export class RelationshipsController {
     @statusQuery query: z.output<typeof relationshipListQuerySchema>,
   ): Promise<VesselRelationshipDto[]> {
     assertClientsModule(user);
-    return this.relationships.list(tenant, { vesselId: id }, query.status);
+    return this.relationships.listForVessel(tenant, id, query.status);
   }
 
   @Post('vessels/:id/relationships')
@@ -108,10 +111,24 @@ export class RelationshipsController {
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthUser,
     @uuid('id') id: string,
-    @statusQuery query: z.output<typeof relationshipListQuerySchema>,
+    @Query(new ZodValidationPipe(clientVesselsQuerySchema))
+    query: z.output<typeof clientVesselsQuerySchema>,
+  ): Promise<Paginated<VesselRelationshipDto>> {
+    assertClientsModule(user);
+    return this.relationships.listForClient(tenant, id, query);
+  }
+
+  /** Vessels without a client only. */
+  @Post('clients/:id/vessels')
+  @RequirePermission('vessels.edit')
+  assignVessels(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthUser,
+    @uuid('id') id: string,
+    @body(assignVesselsSchema) input: z.output<typeof assignVesselsSchema>,
   ): Promise<VesselRelationshipDto[]> {
     assertClientsModule(user);
-    return this.relationships.list(tenant, { clientId: id }, query.status);
+    return this.relationships.assignVessels(tenant, id, input, user);
   }
 
   @Get('clients/:id/fleets')

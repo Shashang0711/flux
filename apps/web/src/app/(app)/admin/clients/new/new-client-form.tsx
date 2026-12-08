@@ -8,7 +8,13 @@ import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 import { ClientFields, clientPayload } from '../client-fields';
 
-export function NewClientForm({ customFields }: { customFields: CustomFieldDefinitionDto[] }) {
+export function NewClientForm({
+  customFields,
+  canAddFields,
+}: {
+  customFields: CustomFieldDefinitionDto[];
+  canAddFields: boolean;
+}) {
   const router = useRouter();
   const { pending, error, fields, run } = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -24,7 +30,7 @@ export function NewClientForm({ customFields }: { customFields: CustomFieldDefin
   }
   return (
     <form className="form" onSubmit={onSubmit} noValidate>
-      <ClientFields fields={fields} customFields={customFields} />
+      <ClientFields fields={fields} customFields={customFields} canAddFields={canAddFields} />
       <FormStatus error={error} fields={fields} />
       <div className="form-actions">
         <button className="btn btn-primary" type="submit" disabled={pending}>

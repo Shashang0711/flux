@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { ClientSummaryDto, FleetDto, ReferenceItemDto } from '@flux/shared';
+import type { FleetDto, ReferenceItemDto } from '@flux/shared';
+import { ClientPicker } from '@/components/client-picker';
 import { Field } from '@/components/field';
 import { apiFetch } from '@/lib/api';
 
@@ -24,8 +25,8 @@ export function useClientFleets(clientId: string) {
   return fleets;
 }
 
+/** Clients are searched by the picker itself. */
 export interface ClientLinkOptions {
-  clients: ClientSummaryDto[];
   relationshipTypes: ReferenceItemDto[];
 }
 
@@ -38,11 +39,14 @@ export function ClientLinkFields({
   fields,
   prefix = '',
   required = true,
+  showPrimary = true,
 }: {
   options: ClientLinkOptions;
   fields: Record<string, string>;
   prefix?: string;
   required?: boolean;
+  /** false when the client becomes the primary one anyway (the vessel's first client). */
+  showPrimary?: boolean;
 }) {
   const [clientId, setClientId] = useState('');
   const fleets = useClientFleets(clientId);
@@ -51,21 +55,14 @@ export function ClientLinkFields({
     <>
       <div className="grid-2">
         <Field label="Client" htmlFor={id('clientId')} error={fields[`${prefix}clientId`]}>
-          <select
-            className="select"
+          <ClientPicker
             id={id('clientId')}
             name={`${prefix}clientId`}
-            value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
             required={required}
-          >
-            <option value="">{required ? 'Choose a client' : '— (link later)'}</option>
-            {options.clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} {c.name}
-              </option>
-            ))}
-          </select>
+            placeholder={required ? 'Search for a client' : 'Search for a client, or link later'}
+            invalid={Boolean(fields[`${prefix}clientId`])}
+            onSelect={setClientId}
+          />
         </Field>
         <Field
           label="Relationship"
@@ -118,10 +115,12 @@ export function ClientLinkFields({
           />
         </Field>
       </div>
-      <label className="check">
-        <input type="checkbox" name={`${prefix}isPrimary`} disabled={!clientId} /> Primary client
-        for this vessel
-      </label>
+      {showPrimary && (
+        <label className="check">
+          <input type="checkbox" name={`${prefix}isPrimary`} disabled={!clientId} /> Primary client
+          for this vessel
+        </label>
+      )}
     </>
   );
 }

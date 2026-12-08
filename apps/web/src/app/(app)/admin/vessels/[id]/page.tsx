@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import type {
   AuditLogDto,
-  ClientSummaryDto,
   CustomFieldDefinitionDto,
-  ReferenceItemDto,
   VesselDto,
   VesselLinkSettingsDto,
   VesselRelationshipDto,
@@ -15,7 +13,7 @@ import { ListTabs } from '@/components/list-tabs';
 import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
-import { loadVesselFormOptions } from '../load-options';
+import { loadVesselFormOptions, loadVesselLinkOptions } from '../load-options';
 import { LinkSwitcher } from './link-switcher';
 import { VesselClients } from './vessel-clients';
 import { VesselGeneral } from './vessel-general';
@@ -90,7 +88,7 @@ export default async function VesselPage({
         <>
           <VesselGeneral
             vessel={vessel}
-            options={canManage ? await loadVesselFormOptions() : null}
+            options={canManage ? await loadVesselFormOptions(session) : null}
             customFields={
               (await loadOrNotFound<CustomFieldDefinitionDto[]>('/custom-fields?entity=vessel'))
                 .data
@@ -109,20 +107,7 @@ export default async function VesselPage({
               )
             ).data
           }
-          options={
-            canManage && permissions.includes('clients.view')
-              ? {
-                  clients: (
-                    await loadOrNotFound<ClientSummaryDto[]>('/clients?status=ACTIVE&pageSize=100')
-                  ).data,
-                  relationshipTypes: (
-                    await loadOrNotFound<ReferenceItemDto[]>(
-                      '/reference-data/vessel-relationship-type',
-                    )
-                  ).data,
-                }
-              : null
-          }
+          options={canManage ? await loadVesselLinkOptions(session) : null}
           canManage={canManage}
           canManageFleets={permissions.includes('vessels.edit')}
           showEnded={Boolean(ended)}

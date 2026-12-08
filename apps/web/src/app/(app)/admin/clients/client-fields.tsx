@@ -1,4 +1,5 @@
 import type { ClientDto, CustomFieldDefinitionDto } from '@flux/shared';
+import { AddCustomField } from '@/components/add-custom-field';
 import { CustomFieldInputs, customFieldPayload } from '@/components/custom-field-inputs';
 import { Field } from '@/components/field';
 
@@ -8,12 +9,15 @@ export function ClientFields({
   fields,
   disabled,
   customFields = [],
+  canAddFields,
 }: {
   client?: ClientDto;
   fields: Record<string, string>;
   disabled?: boolean;
   /** Active custom field definitions for clients. */
   customFields?: CustomFieldDefinitionDto[];
+  /** Offer "Add field" (custom-fields.create). */
+  canAddFields?: boolean;
 }) {
   const input = (name: keyof ClientDto, label: string, type = 'text', hint?: string) => (
     <Field label={label} htmlFor={name} error={fields[name]} hint={hint}>
@@ -55,6 +59,7 @@ export function ClientFields({
         values={client?.customFields}
         fields={fields}
         disabled={disabled}
+        action={canAddFields && <AddCustomField entity="client" />}
       />
     </>
   );

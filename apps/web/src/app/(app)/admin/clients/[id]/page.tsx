@@ -5,7 +5,9 @@ import type {
   ClientNotificationRuleDto,
   CustomFieldDefinitionDto,
   FleetDto,
+  PageMeta,
   PortalUserDto,
+  ReferenceItemDto,
   VesselRelationshipDto,
 } from '@flux/shared';
 import { AuditTable } from '@/components/audit-table';
@@ -13,8 +15,9 @@ import { StatusBadge } from '@/components/badges';
 import { Forbidden } from '@/components/forbidden';
 import { ListTabs } from '@/components/list-tabs';
 import { PageHeader } from '@/components/page-header';
-import { readParams } from '@/components/pagination';
+import { Pagination, readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
+import { AssignVessels } from './assign-vessels';
 import { ClientFleets, ClientVessels } from './client-fleets';
 import { ClientNotifications } from './client-notifications';
 import { ClientPortalUsers } from './client-portal-users';
@@ -52,7 +55,7 @@ export default async function ClientPage({
       : []),
     ...(permissions.includes('audit-log.view') ? [{ key: 'audit', name: 'Audit' }] : []),
   ];
-  const requested = readParams(await searchParams, ['tab'] as const).tab;
+  const { tab: requested, page } = readParams(await searchParams, ['tab', 'page'] as const);
   const tab = tabs.find((t) => t.key === requested)?.key ?? 'overview';
 
   const { data: client } = await loadOrNotFound<ClientDto>(`/clients/${id}`);
@@ -60,6 +63,12 @@ export default async function ClientPage({
     tab === 'overview'
       ? (await loadOrNotFound<CustomFieldDefinitionDto[]>('/custom-fields?entity=client')).data
       : [];
+  const linked =
+    tab === 'vessels'
+      ? await loadOrNotFound<VesselRelationshipDto[]>(
+          `/clients/${id}/vessels?pageSize=20&page=${encodeURIComponent(page ?? '1')}`,
+        )
+      : null;
   const history =
     tab === 'audit'
       ? (await loadOrNotFound<AuditLogDto[]>(`/audit-logs?entityId=${id}&pageSize=50`)).data
@@ -85,7 +94,12 @@ export default async function ClientPage({
       )}
       <ListTabs basePath={`/admin/clients/${id}`} param="tab" active={tab} tabs={tabs} />
       {tab === 'overview' && (
-        <Overview client={client} canManage={canManage} customFields={customFields} />
+        <Overview
+          client={client}
+          canManage={canManage}
+          customFields={customFields}
+          canAddFields={permissions.includes('custom-fields.create')}
+        />
       )}
       {tab === 'addresses' && <Addresses client={client} canManage={canManage} />}
       {tab === 'contacts' && <Contacts client={client} canManage={canManage} />}
@@ -100,12 +114,29 @@ export default async function ClientPage({
           canManage={canManage}
         />
       )}
-      {tab === 'vessels' && (
-        <ClientVessels
-          relationships={
-            (await loadOrNotFound<VesselRelationshipDto[]>(`/clients/${id}/vessels`)).data
-          }
-        />
+      {linked && (
+        <div className="stack">
+          {permissions.includes('vessels.edit') && client.status === 'ACTIVE' && (
+            <div className="actions-row">
+              <AssignVessels
+                client={client}
+                relationshipTypes={
+                  (
+                    await loadOrNotFound<ReferenceItemDto[]>(
+                      '/reference-data/vessel-relationship-type',
+                    )
+                  ).data
+                }
+              />
+            </div>
+          )}
+          <ClientVessels relationships={linked.data} />
+          <Pagination
+            meta={linked.meta as PageMeta}
+            basePath={`/admin/clients/${id}`}
+            params={{ tab: 'vessels' }}
+          />
+        </div>
       )}
       {tab === 'fleets' && (
         <ClientFleets

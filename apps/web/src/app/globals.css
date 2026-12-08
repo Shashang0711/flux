@@ -695,7 +695,7 @@ form[role='search'] input.input[name='q'] {
 }
 
 /* Row actions are compact buttons. */
-.table .cell-actions .btn {
+.table .cell-actions .btn:not(.drawer *) {
   min-height: 30px;
   padding: 0 10px;
   font-size: 0.8125rem;
@@ -896,7 +896,7 @@ form[role='search'] input.input[name='q'] {
     margin: 0;
   }
 
-  .table-stack .table td.cell-actions .btn {
+  .table-stack .table td.cell-actions .btn:not(.drawer *) {
     min-height: 40px;
   }
 
@@ -1099,6 +1099,11 @@ details > summary::-webkit-details-marker {
   border-left: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
+  /* A drawer opened from a table row sits in its cell: don't take over the cell's text style. */
+  font-size: 14px;
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   transform: translateX(100%);

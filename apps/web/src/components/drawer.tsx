@@ -11,23 +11,37 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './icons';
 
 interface DrawerControls {
   close: () => void;
 }
 
-const DrawerContext = createContext<DrawerControls | null>(null);
+/** Open drawers, the top one last. */
+const openDrawers: DrawerControls[] = [];
 
-/** The drawer around this component, if any (forms close it after saving: see useMutation). */
-export function useDrawer(): DrawerControls | null {
-  return useContext(DrawerContext);
+/**
+ * The drawer the user is working in, if any. The page behind an open drawer is inert, so whatever
+ * they submit comes from the top drawer (forms close it after saving: see useMutation).
+ */
+export function currentDrawer(): DrawerControls | null {
+  return openDrawers.at(-1) ?? null;
 }
+
+function unregister(controls: DrawerControls) {
+  const index = openDrawers.indexOf(controls);
+  if (index !== -1) openDrawers.splice(index, 1);
+}
+
+/** Whether this component is inside a drawer. */
+const InsideDrawer = createContext(false);
 
 /**
  * A button that opens its content (a create or edit form) in a panel sliding in from the
  * right; a full-screen sheet on phones. Native <dialog>: focus is trapped, Esc closes, the page
- * behind is inert. The content mounts on open, so a form starts fresh each time.
+ * behind is inert. The content mounts on open, so a form starts fresh each time. A drawer may open
+ * another one on top, also from inside a form (e.g. "Add field" on the client form).
  */
 export function Drawer({
   title,
@@ -59,11 +73,8 @@ export function Drawer({
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const titleId = useId();
+  const nested = useContext(InsideDrawer);
 
-  const show = useCallback(() => {
-    setOpen(true);
-    dialog.current?.showModal();
-  }, []);
   const close = useCallback(() => dialog.current?.close(), []);
   // Closed by a successful save (which may be navigating away) rather than by the user.
   const saved = useRef(false);
@@ -76,6 +87,14 @@ export function Drawer({
     }),
     [],
   );
+
+  const show = useCallback(() => {
+    saved.current = false;
+    setOpen(true);
+    dialog.current?.showModal();
+    if (!openDrawers.includes(controls)) openDrawers.push(controls);
+  }, [controls]);
+  useEffect(() => () => unregister(controls), [controls]);
 
   useEffect(() => {
     if (defaultOpen) show();
@@ -91,48 +110,59 @@ export function Drawer({
       ?.focus();
   }, [open]);
 
+  const panel = (
+    <dialog
+      ref={dialog}
+      className={`drawer drawer-${size}`}
+      aria-labelledby={titleId}
+      onClose={(e) => {
+        // React also passes on the close of a drawer opened from this one.
+        if (e.target !== e.currentTarget) return;
+        unregister(controls);
+        setOpen(false);
+        if (clearParamOnClose && !saved.current) {
+          const url = new URL(window.location.href);
+          if (url.searchParams.has(clearParamOnClose)) {
+            url.searchParams.delete(clearParamOnClose);
+            window.history.replaceState(null, '', url);
+          }
+        }
+        saved.current = false;
+        onClosed?.();
+      }}
+      // A click on the dimmed area (the dialog itself, outside its panel) closes it.
+      onClick={(e) => e.target === e.currentTarget && close()}
+      // React events bubble through portals: keep a nested form's submit from the outer form.
+      onSubmit={(e) => nested && e.stopPropagation()}
+    >
+      <div className="drawer-panel">
+        <header className="drawer-head">
+          <div className="drawer-heading">
+            <h2 id={titleId} className="drawer-title">
+              {title}
+            </h2>
+            {description && <p className="drawer-description">{description}</p>}
+          </div>
+          <button type="button" className="dialog-close" aria-label="Close" onClick={close}>
+            <Icon name="close" size={20} />
+          </button>
+        </header>
+        <div className="drawer-body">
+          {open && <InsideDrawer.Provider value={true}>{children}</InsideDrawer.Provider>}
+        </div>
+      </div>
+    </dialog>
+  );
+
   return (
     <>
       <button type="button" className={buttonClassName} onClick={show}>
         {icon && <Icon name={icon} size={16} />}
         {label}
       </button>
-      <dialog
-        ref={dialog}
-        className={`drawer drawer-${size}`}
-        aria-labelledby={titleId}
-        onClose={() => {
-          setOpen(false);
-          if (clearParamOnClose && !saved.current) {
-            const url = new URL(window.location.href);
-            if (url.searchParams.has(clearParamOnClose)) {
-              url.searchParams.delete(clearParamOnClose);
-              window.history.replaceState(null, '', url);
-            }
-          }
-          saved.current = false;
-          onClosed?.();
-        }}
-        // A click on the dimmed area (the dialog itself, outside its panel) closes it.
-        onClick={(e) => e.target === e.currentTarget && close()}
-      >
-        <div className="drawer-panel">
-          <header className="drawer-head">
-            <div className="drawer-heading">
-              <h2 id={titleId} className="drawer-title">
-                {title}
-              </h2>
-              {description && <p className="drawer-description">{description}</p>}
-            </div>
-            <button type="button" className="dialog-close" aria-label="Close" onClick={close}>
-              <Icon name="close" size={20} />
-            </button>
-          </header>
-          <div className="drawer-body">
-            {open && <DrawerContext.Provider value={controls}>{children}</DrawerContext.Provider>}
-          </div>
-        </div>
-      </dialog>
+      {/* Forms cannot contain forms, so a nested drawer lives outside the one that opens it.
+          (Drawer content only mounts in the browser, so document exists here.) */}
+      {nested ? createPortal(panel, document.body) : panel}
     </>
   );
 }
