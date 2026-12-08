@@ -1,0 +1,98 @@
+.picker {
+  position: relative;
+}
+
+.input {
+  padding-right: 38px;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Placed next to the field by the component. */
+.popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.option {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.option:hover,
+.option[data-active] {
+  background: var(--surface-2);
+}
+
+.option[aria-selected='true'] {
+  background: var(--brand-soft);
+}
+
+.option[data-active] {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.name,
+.code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-size: 0.875rem;
+}
+
+.code {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.note {
+  margin: 0;
+  padding: 16px 10px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}

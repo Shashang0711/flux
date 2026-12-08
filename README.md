@@ -328,6 +328,12 @@ to a client (`FL-00001`) and a vessel joins a fleet **through** its relationship
   removes the vessel from that client's fleet. Fleets with vessels cannot be deactivated.
 - New vessels can be linked to a client and fleet in the same transaction (`relationship` in the
   create body), matching the Client and Fleet dropdowns on Create New Ship.
+- **Vessels without a client** (no active relationship) show as _Not assigned_ in the vessel list,
+  with a filter and an Assign button; a client's Vessels tab assigns several at once
+  (`POST /clients/:id/vessels`, up to 50, all or none). The client becomes their primary client.
+  Vessels that already have a client are refused there: link another one on the vessel itself.
+- Pickers work with thousands of records: `usePagedSearch` searches on the server and loads 50 at a
+  time while scrolling (`LoadMore`). `ClientPicker` is the searchable client field of the link forms.
 - Requires the Vessels and Clients modules; `vessel.manage` links, `fleet.manage` manages fleets.
   Changes are audited on the vessel, with the client and fleet as related records.
 
@@ -580,8 +586,9 @@ Module `client-portal`. Client users see their own company's records, and nothin
 
 ## Custom fields
 
-Tenants add their own fields to records (Admin → Custom fields, `custom-field.manage`). Record
-types are `CUSTOM_FIELD_ENTITIES` in `@flux/shared` (clients now; add vessels, samples, … there).
+Tenants add their own fields to records, under Admin → Custom fields or with **Add field** on the
+client and vessel forms (`custom-fields.create`). A field applies to every record of its type.
+Record types are `CUSTOM_FIELD_ENTITIES` in `@flux/shared` (clients and vessels).
 
 - Types: short text, long text, number, date, yes/no, dropdown (options). Each field has a label,
   help text, required flag, sort order and active flag.
@@ -688,7 +695,7 @@ When adding a feature that changes data:
 | `GET /api/v1/clients/:id/billing-parties`                                                                 | `client.view`                               | Billing Party Grid                                                                                          |
 | `POST /api/v1/clients/:id/billing-parties`                                                                | `client.manage`                             | Billing Party Add                                                                                           |
 | `PATCH /api/v1/clients/:id/billing-parties/:partyId`                                                      | `client.manage`                             | Edit, default, (de)activate                                                                                 |
-| `GET /api/v1/vessels`                                                                                     | `vessel.view`                               | List (`q`: name, previous name, IMO, code; `status`; `vesselTypeId`)                                        |
+| `GET /api/v1/vessels`                                                                                     | `vessel.view`                               | List (`q`: name, previous name, IMO, code; `status`; `vesselTypeId`; `assignment`)                          |
 | `POST /api/v1/vessels`                                                                                    | `vessel.manage`                             | Create (code generated; IMO checked; `customFields`)                                                        |
 | `GET /api/v1/vessels/:id`                                                                                 | `vessel.view`                               | Read with type and class society                                                                            |
 | `PATCH /api/v1/vessels/:id`                                                                               | `vessel.manage`                             | Update, (de)activate                                                                                        |
@@ -749,7 +756,8 @@ When adding a feature that changes data:
 | `GET /api/v1/portal/reports`, `/portal/reports/:id`, `…/:id/download-link`                                | Client users                                | Published reports with the client's own samples; final PDF link                                             |
 | `GET /api/v1/lab-reports/:id/download-link`, `…/versions/:n/download-link`                                | `report.view`                               | Short-lived download links                                                                                  |
 | `GET/POST /api/v1/samples/:id/attachments`, `DELETE …/:attachmentId`, `GET …/:attachmentId/download-link` | `sample.view` / `sample.test`               | Sample attachments                                                                                          |
-| `GET /api/v1/clients/:id/vessels`                                                                         | `vessel.view`                               | Vessels linked to a client                                                                                  |
+| `GET /api/v1/clients/:id/vessels`                                                                         | `vessel.view`                               | Vessels linked to a client (`status`), paginated                                                            |
+| `POST /api/v1/clients/:id/vessels`                                                                        | `vessels.edit`                              | Assign vessels that have no client yet (`vesselIds`, relationship type, fleet, start date)                  |
 | `GET /api/v1/clients/:id/fleets`                                                                          | `vessel.view`                               | A client’s fleets with current vessels                                                                      |
 | `POST /api/v1/fleets`, `PATCH /api/v1/fleets/:id`, `GET /api/v1/fleets/:id`                               | `fleet.manage` / `vessel.view`              | Fleets                                                                                                      |
 | `GET /api/v1/custom-fields/entities`                                                                      | Signed in (tenant)                          | Record types available to the organisation                                                                  |

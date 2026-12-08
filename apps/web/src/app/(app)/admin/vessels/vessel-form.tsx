@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { FormEvent } from 'react';
 import type { CustomFieldDefinitionDto, ReferenceItemDto, VesselDto } from '@flux/shared';
+import { AddCustomField } from '@/components/add-custom-field';
 import {
   ClientLinkFields,
   clientLinkPayload,
@@ -18,6 +19,8 @@ export interface VesselFormOptions {
   vesselTypes: ReferenceItemDto[];
   classificationSocieties: ReferenceItemDto[];
   customFields: CustomFieldDefinitionDto[];
+  /** Offer "Add field" (custom-fields.create). */
+  canAddFields: boolean;
 }
 
 /** Choices for a reference dropdown; keeps a vessel's current value even if it is now hidden. */
@@ -170,6 +173,7 @@ export function VesselForm({
         values={vessel?.customFields}
         fields={fields}
         disabled={disabled}
+        action={options.canAddFields && !disabled && <AddCustomField entity="vessel" />}
       />
       {!vessel && linkOptions && (
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>

@@ -11,14 +11,14 @@ import { Field, FormStatus } from '@/components/field';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 
-/** Vessels linked to this client (read-only here; links are managed on the vessel). */
+/** Vessels linked to this client (existing links are changed on the vessel). */
 export function ClientVessels({ relationships }: { relationships: VesselRelationshipDto[] }) {
   return (
     <DataTable
       label="Linked vessels"
       rows={relationships}
       rowKey={(r) => r.id}
-      empty="No vessels linked to this client. Link vessels from the vessel’s Clients tab."
+      empty="No vessels linked to this client yet."
       columns={[
         {
           header: 'Vessel',

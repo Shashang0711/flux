@@ -74,6 +74,25 @@ export const createRelationshipSchema = z.object({
 });
 export type CreateRelationshipRequest = z.input<typeof createRelationshipSchema>;
 
+/** Each vessel is linked and audited in one transaction, so the number per request is limited. */
+export const MAX_VESSELS_PER_ASSIGNMENT = 50;
+
+/** Assign vessels that have no client yet to one client (it becomes their primary client). */
+export const assignVesselsSchema = z.object({
+  vesselIds: z
+    .array(z.uuid())
+    .min(1, 'Choose at least one vessel')
+    .max(
+      MAX_VESSELS_PER_ASSIGNMENT,
+      `Assign at most ${MAX_VESSELS_PER_ASSIGNMENT} vessels at a time`,
+    )
+    .transform((ids) => [...new Set(ids)]),
+  relationshipTypeId: z.uuid({ message: 'Choose a relationship type' }),
+  startDate: isoDateSchema,
+  fleetId: optionalUuid,
+});
+export type AssignVesselsRequest = z.input<typeof assignVesselsSchema>;
+
 export const updateRelationshipSchema = z
   .object({ isPrimary: z.boolean(), startDate: isoDateSchema })
   .partial()

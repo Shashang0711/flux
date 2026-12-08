@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { FieldIssue } from '../api/errors';
 import type { ModuleKey } from '../tenancy/modules';
 
-/** Record types that can carry custom fields. Add vessels, samples, … here later. */
+/** Record types that can carry custom fields. Add samples, … here later. */
 export const CUSTOM_FIELD_ENTITIES = [
   { key: 'client', name: 'Clients', module: 'clients' },
   { key: 'vessel', name: 'Vessels', module: 'vessels' },

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import type { CUSTOM_FIELD_ENTITIES, CustomFieldDefinitionDto } from '@flux/shared';
+import { AddCustomField } from '@/components/add-custom-field';
 import { Forbidden } from '@/components/forbidden';
 import { ListTabs } from '@/components/list-tabs';
 import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
-import { AddCustomField, CustomFieldList } from './custom-field-forms';
+import { CustomFieldList } from './custom-field-forms';
 
 export const metadata: Metadata = { title: 'Custom fields · FLUX' };
 
@@ -50,7 +51,7 @@ export default async function CustomFieldsPage({
       />
       <div className="stack">
         <div className="actions-row">
-          <AddCustomField entity={entity.key} />
+          <AddCustomField entity={entity.key} buttonClassName="btn btn-primary" />
         </div>
         <CustomFieldList definitions={definitions} />
         <p className="muted" style={{ margin: 0 }}>

@@ -4,11 +4,14 @@ import {
   ErrorCode,
   MODULES,
   type FieldChange,
+  type PageQuery,
   type VesselRelationshipDto,
+  assignVesselsSchema,
   createRelationshipSchema,
 } from '@flux/shared';
 import type { z } from 'zod';
 import { AppException } from '../../common/errors/app.exception';
+import { Paginated, toSkipTake } from '../../common/pagination/pagination';
 import { TenantDb, type TenantTx } from '../../database/tenant-db.service';
 import { recordAudit, type AuditEntry } from '../audit/audit';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
@@ -21,6 +24,7 @@ export const RELATIONSHIP_INCLUDE = {
   fleetMemberships: { where: { removedAt: null }, include: { fleet: REF } },
 } satisfies Prisma.VesselClientRelationshipInclude;
 
+type RelationshipStatusFilter = 'ACTIVE' | 'ENDED' | 'ALL';
 type RelationshipRow = Prisma.VesselClientRelationshipGetPayload<{
   include: typeof RELATIONSHIP_INCLUDE;
 }>;
@@ -76,27 +80,45 @@ function validationError(path: string, message: string): AppException {
 export class RelationshipsService {
   constructor(private readonly db: TenantDb) {}
 
-  list(
+  listForVessel(
     ctx: TenantContext,
-    by: { vesselId: string } | { clientId: string },
-    status: 'ACTIVE' | 'ENDED' | 'ALL',
+    vesselId: string,
+    status: RelationshipStatusFilter,
   ): Promise<VesselRelationshipDto[]> {
     return this.db.run(ctx.tenantId, async (tx) => {
-      if ('vesselId' in by) {
-        if (!(await tx.vessel.findUnique({ where: { id: by.vesselId }, select: { id: true } }))) {
-          throw AppException.notFound('Vessel', by.vesselId);
-        }
-      } else if (
-        !(await tx.client.findUnique({ where: { id: by.clientId }, select: { id: true } }))
-      ) {
-        throw AppException.notFound('Client', by.clientId);
+      if (!(await tx.vessel.findUnique({ where: { id: vesselId }, select: { id: true } }))) {
+        throw AppException.notFound('Vessel', vesselId);
       }
       const rows = await tx.vesselClientRelationship.findMany({
-        where: { ...by, ...(status === 'ALL' ? {} : { status }) },
+        where: { vesselId, ...(status === 'ALL' ? {} : { status }) },
         include: RELATIONSHIP_INCLUDE,
         orderBy: [{ status: 'asc' }, { isPrimary: 'desc' }, { createdAt: 'asc' }],
       });
       return rows.map(toRelationshipDto);
+    });
+  }
+
+  /** By vessel name; paginated, as a client can have any number of vessels. */
+  listForClient(
+    ctx: TenantContext,
+    clientId: string,
+    query: PageQuery & { status: RelationshipStatusFilter },
+  ): Promise<Paginated<VesselRelationshipDto>> {
+    const where = { clientId, ...(query.status === 'ALL' ? {} : { status: query.status }) };
+    return this.db.run(ctx.tenantId, async (tx) => {
+      if (!(await tx.client.findUnique({ where: { id: clientId }, select: { id: true } }))) {
+        throw AppException.notFound('Client', clientId);
+      }
+      const [rows, total] = await Promise.all([
+        tx.vesselClientRelationship.findMany({
+          where,
+          include: RELATIONSHIP_INCLUDE,
+          orderBy: [{ status: 'asc' }, { vessel: { name: 'asc' } }, { id: 'asc' }],
+          ...toSkipTake(query),
+        }),
+        tx.vesselClientRelationship.count({ where }),
+      ]);
+      return new Paginated(rows.map(toRelationshipDto), total, query);
     });
   }
 
@@ -110,6 +132,63 @@ export class RelationshipsService {
       const vessel = await tx.vessel.findUnique({ where: { id: vesselId }, select: { id: true } });
       if (!vessel) throw AppException.notFound('Vessel', vesselId);
       return toRelationshipDto(await this.createInTx(tx, ctx, vesselId, input, actor));
+    });
+  }
+
+  /**
+   * Assigns vessels without a client to this client, all or none. It is their only client, so it
+   * becomes the primary one. Vessels that already have a client are refused (link those from the
+   * vessel, where the existing relationships are visible).
+   */
+  assignVessels(
+    ctx: TenantContext,
+    clientId: string,
+    input: z.output<typeof assignVesselsSchema>,
+    actor: AuthUser,
+  ): Promise<VesselRelationshipDto[]> {
+    const { vesselIds, ...link } = input;
+    return this.db.run(ctx.tenantId, async (tx) => {
+      if (!(await tx.client.findUnique({ where: { id: clientId }, select: { id: true } }))) {
+        throw AppException.notFound('Client', clientId);
+      }
+      // Lock the vessels: a relationship added at the same moment waits (its foreign key needs
+      // the row), so the check below cannot go stale.
+      await tx.$queryRaw`
+        SELECT id FROM vessels WHERE id = ANY(${vesselIds}::uuid[]) ORDER BY id FOR UPDATE`;
+      const vessels = await tx.vessel.findMany({
+        where: { id: { in: vesselIds } },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          relationships: { where: { status: 'ACTIVE' }, select: { id: true }, take: 1 },
+        },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      if (vessels.length !== vesselIds.length) {
+        throw validationError('vesselIds', 'Choose existing vessels');
+      }
+      const taken = vessels.filter((v) => v.relationships.length > 0);
+      if (taken.length > 0) {
+        throw AppException.conflict(
+          `Already assigned to a client: ${taken.map(label).join(', ')}. Nothing was changed.`,
+        );
+      }
+      const created: VesselRelationshipDto[] = [];
+      for (const vessel of vessels) {
+        created.push(
+          toRelationshipDto(
+            await this.createInTx(
+              tx,
+              ctx,
+              vessel.id,
+              { ...link, clientId, isPrimary: true },
+              actor,
+            ),
+          ),
+        );
+      }
+      return created;
     });
   }
 

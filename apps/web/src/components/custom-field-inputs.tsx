@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { CustomFieldDefinitionDto, CustomFieldValues } from '@flux/shared';
 import { Field } from '@/components/field';
 
@@ -23,6 +24,7 @@ export function CustomFieldInputs({
   disabled,
   scope = 'customFields',
   legend = 'Additional information',
+  action,
 }: {
   definitions: InputDefinition[];
   values?: CustomFieldValues;
@@ -32,8 +34,10 @@ export function CustomFieldInputs({
   scope?: string;
   /** null for no legend. */
   legend?: string | null;
+  /** Shown after the inputs, also when there are none yet (e.g. an "Add field" button). */
+  action?: ReactNode;
 }) {
-  if (definitions.length === 0) return null;
+  if (definitions.length === 0 && !action) return null;
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
       {legend && (
@@ -127,6 +131,7 @@ export function CustomFieldInputs({
           </Field>
         );
       })}
+      {action && <div>{action}</div>}
     </fieldset>
   );
 }

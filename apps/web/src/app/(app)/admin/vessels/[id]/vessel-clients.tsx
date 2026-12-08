@@ -169,7 +169,8 @@ export function VesselClients({
             icon="plus"
             size="lg"
           >
-            <form className="form" onSubmit={onSubmit} noValidate>
+            {/* Browser validation stays on: the client is required. */}
+            <form className="form" onSubmit={onSubmit}>
               <ClientLinkFields options={options} fields={add.fields} />
               <FormStatus error={add.error} fields={add.fields} />
               <div className="form-actions">

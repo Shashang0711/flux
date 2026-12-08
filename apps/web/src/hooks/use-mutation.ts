@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import type { ErrorBody } from '@flux/shared';
-import { useDrawer } from '@/components/drawer';
+import { currentDrawer } from '@/components/drawer';
 import { toast } from '@/components/toaster';
 import { ApiError } from '@/lib/api';
 import { errorMessage, fieldErrors } from '@/lib/form-errors';
@@ -35,7 +35,6 @@ const IDLE: MutationState = {
  */
 export function useMutation() {
   const router = useRouter();
-  const drawer = useDrawer();
   const [state, setState] = useState<MutationState>(IDLE);
 
   const run = useCallback(
@@ -48,6 +47,8 @@ export function useMutation() {
         keepOpen?: boolean;
       } = {},
     ): Promise<T | undefined> => {
+      // Looked up now, not from context: the hook may be called outside the drawer its form is in.
+      const drawer = currentDrawer();
       setState({ ...IDLE, pending: true });
       try {
         const result = await action();
@@ -69,7 +70,7 @@ export function useMutation() {
         return undefined;
       }
     },
-    [router, drawer],
+    [router],
   );
 
   return { ...state, run };

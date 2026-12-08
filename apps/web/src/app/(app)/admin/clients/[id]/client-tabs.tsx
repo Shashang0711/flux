@@ -140,9 +140,11 @@ function Editor({
 function CompanyDetailsForm({
   client,
   customFields,
+  canAddFields,
 }: {
   client: ClientDto;
   customFields: CustomFieldDefinitionDto[];
+  canAddFields: boolean;
 }) {
   const details = useMutation();
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -155,7 +157,12 @@ function CompanyDetailsForm({
   }
   return (
     <form className="form" onSubmit={onSubmit} noValidate>
-      <ClientFields client={client} fields={details.fields} customFields={customFields} />
+      <ClientFields
+        client={client}
+        fields={details.fields}
+        customFields={customFields}
+        canAddFields={canAddFields}
+      />
       <FormStatus error={details.error} fields={details.fields} />
       <SubmitRow pending={details.pending} />
     </form>
@@ -166,10 +173,12 @@ export function Overview({
   client,
   canManage,
   customFields,
+  canAddFields,
 }: {
   client: ClientDto;
   canManage: boolean;
   customFields: CustomFieldDefinitionDto[];
+  canAddFields: boolean;
 }) {
   const status = useMutation();
   const active = client.status === 'ACTIVE';
@@ -180,7 +189,11 @@ export function Overview({
         edit={
           canManage && (
             <Drawer title="Edit company details" label="Edit" icon="edit" size="lg">
-              <CompanyDetailsForm client={client} customFields={customFields} />
+              <CompanyDetailsForm
+                client={client}
+                customFields={customFields}
+                canAddFields={canAddFields}
+              />
             </Drawer>
           )
         }

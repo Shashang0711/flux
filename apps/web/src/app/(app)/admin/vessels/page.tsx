@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { PageMeta, ReferenceItemDto, VesselSummaryDto } from '@flux/shared';
-import { StatusBadge } from '@/components/badges';
+import { Badge, StatusBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
 import { Drawer } from '@/components/drawer';
 import { Forbidden } from '@/components/forbidden';
 import { PageHeader } from '@/components/page-header';
 import { Pagination, readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
+import { AssignClient } from './assign-client';
 import { loadVesselFormOptions, loadVesselLinkOptions } from './load-options';
 import { VesselForm } from './vessel-form';
 
@@ -20,12 +21,16 @@ export default async function VesselsPage({
 }) {
   const { session, allowed } = await sessionWithPermission('vessels.view');
   if (!allowed) return <Forbidden />;
-  const canManage = session.access.permissions.includes('vessels.create');
+  const { permissions } = session.access;
+  const canManage = permissions.includes('vessels.create');
+  const canAssign = permissions.includes('vessels.edit');
+  const usesClients = session.modules.includes('clients');
 
   const params = readParams(await searchParams, [
     'q',
     'status',
     'vesselTypeId',
+    'assignment',
     'page',
     'new',
   ] as const);
@@ -35,8 +40,8 @@ export default async function VesselsPage({
   const [{ data: vessels, meta }, { data: types }, formOptions, linkOptions] = await Promise.all([
     loadOrNotFound<VesselSummaryDto[]>(`/vessels?${query}`),
     loadOrNotFound<ReferenceItemDto[]>('/reference-data/vessel-type'),
-    canManage ? loadVesselFormOptions() : null,
-    canManage ? loadVesselLinkOptions(session) : null,
+    canManage ? loadVesselFormOptions(session) : null,
+    canManage || canAssign ? loadVesselLinkOptions(session) : null,
   ]);
 
   return (
@@ -93,6 +98,18 @@ export default async function VesselsPage({
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
           </select>
+          {usesClients && (
+            <select
+              className="select"
+              name="assignment"
+              defaultValue={params.assignment ?? ''}
+              aria-label="Client assignment"
+            >
+              <option value="">With or without a client</option>
+              <option value="assigned">Assigned to a client</option>
+              <option value="unassigned">Not assigned</option>
+            </select>
+          )}
           <button className="btn" type="submit">
             Filter
           </button>
@@ -117,7 +134,42 @@ export default async function VesselsPage({
             },
             { header: 'IMO', cell: (v) => v.imoNumber ?? <span className="muted">—</span> },
             { header: 'Type', cell: (v) => v.vesselType?.name ?? <span className="muted">—</span> },
+            ...(usesClients
+              ? [
+                  {
+                    header: 'Client',
+                    cell: (v: VesselSummaryDto) =>
+                      v.clients[0] ? (
+                        <>
+                          {permissions.includes('clients.view') ? (
+                            <Link href={`/admin/clients/${v.clients[0].id}`}>
+                              {v.clients[0].name}
+                            </Link>
+                          ) : (
+                            v.clients[0].name
+                          )}
+                          {v.clients.length > 1 && (
+                            <span className="cell-sub">and {v.clients.length - 1} more</span>
+                          )}
+                        </>
+                      ) : (
+                        <Badge tone="warn">Not assigned</Badge>
+                      ),
+                  },
+                ]
+              : []),
             { header: 'Status', cell: (v) => <StatusBadge status={v.status} /> },
+            ...(canAssign && linkOptions
+              ? [
+                  {
+                    header: 'Actions',
+                    actions: true,
+                    cell: (v: VesselSummaryDto) =>
+                      v.clients.length === 0 &&
+                      v.status === 'ACTIVE' && <AssignClient vessel={v} options={linkOptions} />,
+                  },
+                ]
+              : []),
           ]}
         />
         <Pagination meta={meta as PageMeta} basePath="/admin/vessels" params={params} />

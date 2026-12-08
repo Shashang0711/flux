@@ -51,7 +51,10 @@ export default async function ClientsPage({
               defaultOpen={openNew === '1'}
               clearParamOnClose="new"
             >
-              <NewClientForm customFields={customFields} />
+              <NewClientForm
+                customFields={customFields}
+                canAddFields={session.access.permissions.includes('custom-fields.create')}
+              />
             </Drawer>
           )
         }
