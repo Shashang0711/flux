@@ -5,11 +5,12 @@ import { z } from 'zod';
  * managed by the super admin and loaded from spreadsheets (Platform → Countries & ports).
  *
  * - Country: ISO 3166 alpha-2 code ("AE"), name, phone code, currency.
- * - Currency: ISO 4217 code ("AED") and name; created by the country import.
+ * - Currency: ISO 4217 code ("AED") and name; added by hand or by the country import.
  * - Port: UN/LOCODE ("AEJEA") when known, name, city, country. Port names are not unique within a
  *   country (Argentina has two "San Martin"), so the code is the port's identity when present.
  *
- * Rows are deactivated, never deleted, because records will refer to them.
+ * Each can also be added, edited and deleted one at a time. Deleting is refused while something
+ * uses the row (a country with ports, a currency with countries): deactivate it instead.
  */
 
 export const GEO_IMPORT_KINDS = ['countries', 'ports'] as const;
@@ -161,8 +162,78 @@ export const portListQuerySchema = z.object({
 });
 export type PortListQuery = z.infer<typeof portListQuerySchema>;
 
-export const geoStatusSchema = z.object({ isActive: z.boolean() });
-export type GeoStatusRequest = z.infer<typeof geoStatusSchema>;
+/** Blank → null (clear it). */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use at most ${max} characters`)
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v || null));
+
+const requiredText = (max: number) =>
+  z.string().trim().min(1, 'Required').max(max, `Use at most ${max} characters`);
+
+const countryCodeField = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, 'Use the two-letter code, e.g. AE');
+
+export const currencyInputSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Use the three-letter code, e.g. AED'),
+  name: requiredText(80),
+  isActive: z.boolean().optional(),
+});
+export const updateCurrencySchema = currencyInputSchema.partial();
+export type CurrencyInput = z.output<typeof currencyInputSchema>;
+export type UpdateCurrencyRequest = z.output<typeof updateCurrencySchema>;
+
+export const countryInputSchema = z.object({
+  code: countryCodeField,
+  name: requiredText(120),
+  /** "+971", or several: "+1-809, +1-829". Blank for none. */
+  phoneCode: optionalText(60),
+  /** A currency FLUX has, e.g. AED; null for none. */
+  currencyCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Use the three-letter code, e.g. AED')
+    .nullish(),
+  isActive: z.boolean().optional(),
+});
+/** Any subset; `{ isActive }` alone activates or deactivates. */
+export const updateCountrySchema = countryInputSchema.partial();
+export type CountryInput = z.output<typeof countryInputSchema>;
+export type UpdateCountryRequest = z.output<typeof updateCountrySchema>;
+
+export const portInputSchema = z.object({
+  /** UN/LOCODE, e.g. AEJEA ("AE JEA" is accepted); null for a port without one. */
+  code: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{2}[A-Z0-9]{3}$/, 'Use the UN/LOCODE, 5 characters, e.g. AEJEA'))
+    .nullish(),
+  name: requiredText(200),
+  countryCode: countryCodeField,
+  city: optionalText(120),
+  isActive: z.boolean().optional(),
+});
+export const updatePortSchema = portInputSchema.partial();
+export type PortInput = z.output<typeof portInputSchema>;
+export type UpdatePortRequest = z.output<typeof updatePortSchema>;
+
+/** A country for pickers (GET /platform/countries/options). */
+export interface CountryOptionDto {
+  code: string;
+  name: string;
+  isActive: boolean;
+}
 
 /** `?dryRun=false` saves; anything else (the default) only checks. `name` labels the audit entry. */
 export const geoImportQuerySchema = z.object({

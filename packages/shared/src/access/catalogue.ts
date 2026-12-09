@@ -54,7 +54,7 @@ export const PERMISSION_MENUS = [
   {
     key: 'reference-data',
     module: 'administration',
-    name: 'Reference data',
+    name: 'Organisation lists',
     actions: ['view', 'create', 'edit', 'delete'],
     hints: { edit: 'Edit own values; hide or show FLUX values' },
   },

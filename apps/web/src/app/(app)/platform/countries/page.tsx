@@ -1,10 +1,24 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { CountryDto, CurrencyDto, GeoImportKind, PageMeta, PortDto } from '@flux/shared';
+import type {
+  CountryDto,
+  CountryOptionDto,
+  CurrencyDto,
+  GeoImportKind,
+  PageMeta,
+  PortDto,
+} from '@flux/shared';
 import { ActiveBadge } from '@/components/badges';
 import { DataTable } from '@/components/data-table';
 import { Forbidden } from '@/components/forbidden';
-import { ActiveToggle } from '@/components/geo/active-toggle';
+import {
+  AddCountryButton,
+  AddCurrencyButton,
+  AddPortButton,
+  CountryActions,
+  CurrencyActions,
+  PortActions,
+} from '@/components/geo/geo-forms';
 import { GeoImportButton } from '@/components/geo/geo-import';
 import { ListTabs } from '@/components/list-tabs';
 import { PageHeader } from '@/components/page-header';
@@ -25,7 +39,8 @@ const none = <span className="muted">—</span>;
 
 /**
  * Countries, ports and currencies (super admin): platform-wide master data, the same for every
- * organisation, loaded and updated by spreadsheet import. Rows are deactivated, never deleted.
+ * organisation. Added, edited and deleted one at a time, or loaded and updated by spreadsheet
+ * import. A row in use cannot be deleted (a country with ports, a currency with countries).
  */
 export default async function CountriesPage({
   searchParams,
@@ -38,19 +53,37 @@ export default async function CountriesPage({
   const params = readParams(await searchParams, ['tab', 'q', 'status', 'country', 'page'] as const);
   const tab: Tab = TABS.find((t) => t.key === params.tab)?.key ?? 'countries';
   const importKind: GeoImportKind = tab === 'ports' ? 'ports' : 'countries';
+  // What the add and edit forms choose from: currencies for a country, countries for a port.
+  const [currencies, countries] = await Promise.all([
+    tab === 'ports'
+      ? []
+      : loadOrNotFound<CurrencyDto[]>('/platform/currencies').then((r) => r.data),
+    tab === 'ports'
+      ? loadOrNotFound<CountryOptionDto[]>('/platform/countries/options').then((r) => r.data)
+      : [],
+  ]);
 
   return (
     <>
       <PageHeader
         title="Countries & ports"
-        description="Countries with their phone codes and currencies, and ports (UN/LOCODE), shared by every organisation. Load and update them from a spreadsheet."
-        actions={<GeoImportButton defaultKind={importKind} />}
+        description="Countries with their phone codes and currencies, and ports (UN/LOCODE), shared by every organisation. Add them one at a time or load them from a spreadsheet."
+        actions={
+          <>
+            {tab === 'countries' && <AddCountryButton currencies={currencies} />}
+            {tab === 'ports' && (
+              <AddPortButton countries={countries} defaultCountry={params.country?.toUpperCase()} />
+            )}
+            {tab === 'currencies' && <AddCurrencyButton />}
+            <GeoImportButton defaultKind={importKind} />
+          </>
+        }
       />
       <div className="stack">
         <ListTabs basePath={BASE} param="tab" active={tab} tabs={TABS} />
-        {tab === 'countries' && <Countries params={params} />}
-        {tab === 'ports' && <Ports params={params} />}
-        {tab === 'currencies' && <Currencies q={params.q} />}
+        {tab === 'countries' && <Countries params={params} currencies={currencies} />}
+        {tab === 'ports' && <Ports params={params} countries={countries} />}
+        {tab === 'currencies' && <Currencies q={params.q} all={currencies} />}
       </div>
     </>
   );
@@ -74,7 +107,7 @@ function StatusSelect({ value }: { value?: string }) {
   );
 }
 
-async function Countries({ params }: { params: Params }) {
+async function Countries({ params, currencies }: { params: Params; currencies: CurrencyDto[] }) {
   const { data, meta } = await loadOrNotFound<CountryDto[]>(
     `/platform/countries?${query(params, ['q', 'status', 'page'])}`,
   );
@@ -98,7 +131,7 @@ async function Countries({ params }: { params: Params }) {
         label="Countries"
         rows={data}
         rowKey={(c) => c.id}
-        empty="No countries found. Import a country list to get started."
+        empty="No countries found. Add one or import a country list."
         columns={[
           {
             header: 'Country',
@@ -139,13 +172,7 @@ async function Countries({ params }: { params: Params }) {
           {
             header: 'Actions',
             actions: true,
-            cell: (c) => (
-              <ActiveToggle
-                path={`/platform/countries/${c.id}`}
-                isActive={c.isActive}
-                name={c.name}
-              />
-            ),
+            cell: (c) => <CountryActions country={c} currencies={currencies} />,
           },
         ]}
       />
@@ -154,7 +181,7 @@ async function Countries({ params }: { params: Params }) {
   );
 }
 
-async function Ports({ params }: { params: Params }) {
+async function Ports({ params, countries }: { params: Params; countries: CountryOptionDto[] }) {
   const { data, meta } = await loadOrNotFound<PortDto[]>(
     `/platform/ports?${query(params, ['q', 'status', 'country', 'page'])}`,
   );
@@ -169,17 +196,20 @@ async function Ports({ params }: { params: Params }) {
           defaultValue={params.q}
           aria-label="Search ports"
         />
-        <input
-          className="input"
+        <select
+          className="select"
           name="country"
-          placeholder="Country code, e.g. AE"
-          defaultValue={params.country}
-          aria-label="Country code"
-          maxLength={2}
-          pattern="[A-Za-z]{2}"
-          title="Two-letter country code"
-          style={{ maxWidth: 200 }}
-        />
+          defaultValue={params.country?.toUpperCase() ?? ''}
+          aria-label="Country"
+          style={{ maxWidth: 240 }}
+        >
+          <option value="">All countries</option>
+          {countries.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name} ({c.code})
+            </option>
+          ))}
+        </select>
         <StatusSelect value={params.status} />
         <button className="btn" type="submit">
           Filter
@@ -189,7 +219,7 @@ async function Ports({ params }: { params: Params }) {
         label="Ports"
         rows={data}
         rowKey={(p) => p.id}
-        empty="No ports found. Import countries, then a port list."
+        empty="No ports found. Add one or import a port list."
         columns={[
           {
             header: 'Port',
@@ -214,9 +244,7 @@ async function Ports({ params }: { params: Params }) {
           {
             header: 'Actions',
             actions: true,
-            cell: (p) => (
-              <ActiveToggle path={`/platform/ports/${p.id}`} isActive={p.isActive} name={p.name} />
-            ),
+            cell: (p) => <PortActions port={p} countries={countries} />,
           },
         ]}
       />
@@ -225,8 +253,7 @@ async function Ports({ params }: { params: Params }) {
   );
 }
 
-async function Currencies({ q }: { q?: string }) {
-  const { data: all } = await loadOrNotFound<CurrencyDto[]>('/platform/currencies');
+function Currencies({ q, all }: { q?: string; all: CurrencyDto[] }) {
   const term = q?.trim().toLowerCase();
   const rows = term
     ? all.filter((c) => c.code.toLowerCase().includes(term) || c.name.toLowerCase().includes(term))
@@ -247,7 +274,7 @@ async function Currencies({ q }: { q?: string }) {
         </button>
       </form>
       <p className="muted" style={{ margin: 0 }}>
-        Currencies come with the country import (Currency Code and Currency Name columns).
+        The country import also adds currencies (Currency Code and Currency Name columns).
       </p>
       <DataTable
         label="Currencies"
@@ -265,6 +292,12 @@ async function Currencies({ q }: { q?: string }) {
               ) : (
                 none
               ),
+          },
+          { header: 'Status', cell: (c) => <ActiveBadge active={c.isActive} /> },
+          {
+            header: 'Actions',
+            actions: true,
+            cell: (c) => <CurrencyActions currency={c} />,
           },
         ]}
       />

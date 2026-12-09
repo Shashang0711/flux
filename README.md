@@ -115,7 +115,7 @@ renders the shell: a sidebar built from `lib/navigation.ts`, showing only what t
 | `/admin/vessels/:id?tab=clients` | `vessel.view`                           | Vessel’s client relationships: link, primary, fleet, end                                              |
 | `/admin/clients/...`             | `client.view`                           | Clients: grid, create, Overview / Addresses / Contacts / Billing Parties / Notifications / Audit tabs |
 | `/admin/vessels/:id?tab=billing` | `vessel.view`                           | Vessel's Billing / Contacts / Notifications overrides, per client link (`&link=`)                     |
-| `/admin/reference-data`          | `reference-data.manage`                 | Masters for the organisation: hide FLUX values, add/edit/delete own                                   |
+| `/admin/reference-data`          | `reference-data.manage`                 | Organisation lists: hide FLUX values, add/edit/delete own                                             |
 | `/admin/custom-fields`           | `custom-field.manage`                   | Define custom fields per record type                                                                  |
 | `/admin/lab/service-types/...`   | `lab-setup.view`                        | Categories and service types; General / Registration fields / Preview / Kits / Audit                  |
 | `/admin/lab/kits/...`            | `lab-setup.view`                        | Kits: service types, bottles, variants (own bottles), audit                                           |
@@ -134,8 +134,8 @@ renders the shell: a sidebar built from `lib/navigation.ts`, showing only what t
 | `/lab/review`                    | `report.review`                         | Report review: reports awaiting a decision                                                            |
 | `/lab/publish`                   | `report.publish`                        | Reports ready to publish; publish from the report page                                                |
 | `/admin/audit`                   | `audit.view`                            | Audit log with filters                                                                                |
-| `/platform/masters`              | Platform admins                         | Masters: master types and their values (add, edit, delete)                                            |
-| `/platform/countries`            | Platform admins                         | Countries & ports: countries, ports and currencies; spreadsheet import                                |
+| `/platform/masters`              | Platform admins                         | FLUX defaults: master types and their values (add, edit, delete)                                      |
+| `/platform/countries`            | Platform admins                         | Countries & ports: add, edit and delete countries, ports and currencies; spreadsheet import           |
 | `/platform/audit`                | Platform admins                         | Platform-level audit log                                                                              |
 
 Conventions for new screens:
@@ -258,7 +258,7 @@ RLS while tenant queries switch to `flux_app`.
 Every kind of dropdown value (Status, Priority, Vessel Type, Contact Type, Service Type,
 Notification Type/Channel/Frequency, Recipient Type, Payment Terms, Price/Tax/Document/Report/
 Reminder/Authentication/Portal/Audit Event Type, Bulk Action Type, ...) is managed on one page:
-**Platform → Masters** (super admin). Nothing is hard-coded: both the **master types** and their
+**Masters → FLUX defaults** (super admin). Nothing is hard-coded: both the **master types** and their
 **values** are data, and can be added, edited and deleted.
 
 - **Master types** (`master_types`): code (e.g. `LAB_TYPES`, stored as `lab-types`), name,
@@ -270,7 +270,7 @@ Reminder/Authentication/Portal/Audit Event Type, Bulk Action Type, ...) is manag
 - **System types** (`vessel-type`, `classification-society`, `vessel-relationship-type`) are used
   by FLUX's own code: they cannot be deleted or deactivated and their code is fixed.
 - **Values** (`reference_items`): FLUX defaults (`tenant_id` NULL) and each organisation's own
-  values (Admin → Reference data, `reference-data.manage`). Values have a group and a category
+  values (Masters → Organisation lists, `reference-data.manage`). Values have a group and a category
   when their type uses them, and the type's extra fields (`attributes`, validated against the
   type). Organisations can **hide** a FLUX default; they cannot change or delete one (RLS).
 - **Deleting** a value is refused while a record uses it (deactivate it instead). Deleting a
@@ -287,16 +287,20 @@ Reminder/Authentication/Portal/Audit Event Type, Bulk Action Type, ...) is manag
 ## Countries, currencies and ports
 
 Platform-wide master data (no `tenant_id`): the same for every organisation, readable by all
-(`GRANT SELECT` to `flux_app`), managed by the super admin on **Platform → Countries & ports**.
-Rows are deactivated, never deleted, because records will refer to them.
+(`GRANT SELECT` to `flux_app`), managed by the super admin on **Platform → Countries & ports**:
+added, edited and deleted one at a time, or imported from a spreadsheet. Deleting is refused while
+something uses the row (a country with ports, a currency with countries, or any foreign key):
+deactivate it instead. Every change is in the platform audit log.
 
 - **Countries** (`countries`): ISO 3166 alpha-2 code (`AE`), name, phone code (`+971`, `+1-684`,
   or several joined with `, `) and currency. `XZ` is UN/LOCODE's _installations in international
   waters_.
-- **Currencies** (`currencies`): ISO 4217 code and name, created by the country import.
+- **Currencies** (`currencies`): ISO 4217 code and name, added by hand or by the country import.
 - **Ports** (`ports`): UN/LOCODE (`AEJEA`: the country code plus three characters; unique when
   present), name, city and country. Names are **not** unique within a country (Argentina has two
   _San Martin_), so the code is the port's identity.
+- **Editing**: a port's code must start with its country's code, so a country's code cannot change
+  while it has ports. Phone codes are normalised as in the import (`971` → `+971`).
 - **Initial data** is in `apps/api/prisma/data` (250 countries, 153 currencies, 17,524 ports) and is
   loaded by `npm run db:seed` **only while the tables are empty**, so later imports and
   deactivations are never undone. It merges the two source workbooks: codes from the UN/LOCODE port
@@ -714,7 +718,10 @@ When adding a feature that changes data:
 | `GET /api/v1/platform/countries`                                                                          | Platform admin                              | Countries (`page`, `pageSize`, `q`, `status`)                                                               |
 | `GET /api/v1/platform/ports`                                                                              | Platform admin                              | Ports (`page`, `pageSize`, `q`, `country`, `status`)                                                        |
 | `GET /api/v1/platform/currencies`                                                                         | Platform admin                              | Currencies with their number of countries                                                                   |
-| `PATCH /api/v1/platform/countries/:id`, `PATCH /api/v1/platform/ports/:id`                                | Platform admin                              | Activate / deactivate (`{ isActive }`)                                                                      |
+| `GET /api/v1/platform/countries/options`                                                                  | Platform admin                              | Every country's code, name and status, for pickers                                                          |
+| `POST /api/v1/platform/countries`, `/ports`, `/currencies`                                                | Platform admin                              | Add a country, port or currency                                                                             |
+| `PATCH /api/v1/platform/countries/:id`, `/ports/:id`, `/currencies/:id`                                   | Platform admin                              | Edit any of its fields; `{ isActive }` alone activates or deactivates                                       |
+| `DELETE /api/v1/platform/countries/:id`, `/ports/:id`, `/currencies/:id`                                  | Platform admin                              | Delete; 409 while in use (a country with ports, a currency with countries)                                  |
 | `POST /api/v1/platform/geo-imports/:kind`                                                                 | Platform admin                              | Import `countries` or `ports` from .xlsx/CSV bytes (`dryRun=true` default checks only)                      |
 | `GET /api/v1/reference-data`                                                                              | Signed in (tenant)                          | Lists available to the organisation                                                                         |
 | `GET /api/v1/reference-data/:list`                                                                        | Signed in (tenant)                          | Items (`view=usable` default, or `all`)                                                                     |
