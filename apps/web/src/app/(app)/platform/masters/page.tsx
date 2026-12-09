@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, requireSession } from '@/lib/server-api';
 
-export const metadata: Metadata = { title: 'Masters · FLUX' };
+export const metadata: Metadata = { title: 'FLUX defaults · FLUX' };
 
 const BASE = '/platform/masters';
 
@@ -37,7 +37,7 @@ export default async function MastersPage({
     return (
       <>
         <PageHeader
-          title="Masters"
+          title="FLUX defaults"
           description="Dropdown values used across FLUX, grouped by master type."
           actions={<AddMasterTypeButton basePath={BASE} />}
         />
@@ -66,7 +66,7 @@ export default async function MastersPage({
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Masters"
+        title="FLUX defaults"
         description="Dropdown values used across FLUX, grouped by master type. Organisations get these values and can hide the ones they don’t use."
         actions={<AddMasterTypeButton basePath={BASE} />}
       />

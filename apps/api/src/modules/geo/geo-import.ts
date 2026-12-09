@@ -22,7 +22,8 @@ const CHUNK = 2000;
 
 const LIMITS = { countryName: 120, currencyName: 80, portName: 200, city: 120 } as const;
 
-class RowError extends Error {}
+/** A problem with one row (or one form field): the message says what to fix. */
+export class RowError extends Error {}
 
 function chunks<T>(items: T[]): T[][] {
   const out: T[][] = [];

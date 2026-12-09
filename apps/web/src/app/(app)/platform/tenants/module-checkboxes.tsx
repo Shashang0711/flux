@@ -3,7 +3,7 @@ import { GrantList } from '@/components/grant-list';
 
 const sections: { label: string; keys: readonly ModuleKey[]; included?: string }[] = [
   { label: 'Platform', keys: [], included: 'Organisation settings, Roles, and platform audit log' },
-  { label: 'Masters', keys: ['lab-setup'], included: 'Master lists and Reference data' },
+  { label: 'Masters', keys: ['lab-setup'], included: 'FLUX defaults and Organisation lists' },
   { label: 'Clients', keys: ['clients', 'vessels', 'client-portal'] },
   { label: 'Samples', keys: ['receiving', 'samples', 'reports'] },
   { label: 'Administration', keys: [], included: 'Users, Custom fields, and audit log' },

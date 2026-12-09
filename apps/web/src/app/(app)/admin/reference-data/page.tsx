@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { readParams } from '@/components/pagination';
 import { loadOrNotFound, sessionWithPermission } from '@/lib/server-api';
 
-export const metadata: Metadata = { title: 'Reference data · FLUX' };
+export const metadata: Metadata = { title: 'Organisation lists · FLUX' };
 
 const BASE = '/admin/reference-data';
 
@@ -25,7 +25,7 @@ export default async function ReferenceDataPage({
   if (types.length === 0) {
     return (
       <>
-        <PageHeader title="Reference data" />
+        <PageHeader title="Organisation lists" />
         <p className="card muted">No lists are available to your organisation yet.</p>
       </>
     );
@@ -40,7 +40,7 @@ export default async function ReferenceDataPage({
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Reference data"
+        title="Organisation lists"
         description="FLUX provides standard values for each list. Hide the ones you don’t use and add your own."
       />
       <div className={styles.layout}>

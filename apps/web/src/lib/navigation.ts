@@ -52,7 +52,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       {
         href: '/platform/masters',
-        label: 'Master lists',
+        label: 'FLUX defaults',
         icon: 'reference',
         platformOnly: true,
       },
@@ -64,7 +64,7 @@ export const NAVIGATION: NavGroup[] = [
       },
       {
         href: '/admin/reference-data',
-        label: 'Reference data',
+        label: 'Organisation lists',
         icon: 'reference',
         permission: 'reference-data.view',
       },

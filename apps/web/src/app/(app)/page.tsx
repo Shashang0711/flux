@@ -85,7 +85,7 @@ function quickActions(session: SessionInfo): { label: string; href: string; icon
   if (session.user.isPlatformAdmin && !session.tenant) {
     return [
       { label: 'Organisation settings', href: '/platform/organisation', icon: 'tenants' },
-      { label: 'Masters', href: '/platform/masters', icon: 'reference' },
+      { label: 'FLUX defaults', href: '/platform/masters', icon: 'reference' },
     ];
   }
   const can = (p: string) => session.access.permissions.includes(p as never);

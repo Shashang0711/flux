@@ -46,3 +46,11 @@
   gap: 8px;
   align-items: center;
 }
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  align-items: center;
+}

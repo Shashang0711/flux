@@ -4,7 +4,7 @@ import { toast } from '@/components/toaster';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 
-/** Activates or deactivates a country or port (they are never deleted: records refer to them). */
+/** Activates or deactivates a country, port or currency: the alternative to deleting one in use. */
 export function ActiveToggle({
   path,
   isActive,

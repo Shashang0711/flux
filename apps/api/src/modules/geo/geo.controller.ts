@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -14,20 +16,31 @@ import {
   ErrorCode,
   GEO_IMPORT_KINDS,
   MAX_GEO_IMPORT_BYTES,
+  countryInputSchema,
   countryListQuerySchema,
+  currencyInputSchema,
   geoImportQuerySchema,
-  geoStatusSchema,
+  portInputSchema,
   portListQuerySchema,
+  updateCountrySchema,
+  updateCurrencySchema,
+  updatePortSchema,
   type CountryDto,
+  type CountryInput,
   type CountryListQuery,
+  type CountryOptionDto,
   type CurrencyDto,
+  type CurrencyInput,
   type GeoImportKind,
   type GeoImportQuery,
   type GeoImportResultDto,
-  type GeoStatusRequest,
   type PageQuery,
   type PortDto,
+  type PortInput,
   type PortListQuery,
+  type UpdateCountryRequest,
+  type UpdateCurrencyRequest,
+  type UpdatePortRequest,
 } from '@flux/shared';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -42,7 +55,8 @@ import { GeoService } from './geo.service';
 const kindParam = new ZodValidationPipe(z.enum(GEO_IMPORT_KINDS));
 
 /**
- * Countries, currencies and ports, managed by the super admin. Imports take the spreadsheet's
+ * Countries, currencies and ports, managed by the super admin: added, edited and deleted one at a
+ * time, or imported from a spreadsheet. Imports take the spreadsheet's
  * bytes as the request body (application/octet-stream): `?dryRun=true` (default) only checks,
  * `?dryRun=false` saves.
  */
@@ -56,6 +70,32 @@ export class GeoController {
     return this.geo.currencies();
   }
 
+  @Post('currencies')
+  createCurrency(
+    @Body(new ZodValidationPipe(currencyInputSchema)) body: CurrencyInput,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<CurrencyDto> {
+    return this.geo.createCurrency(body, actor);
+  }
+
+  @Patch('currencies/:id')
+  updateCurrency(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateCurrencySchema)) body: UpdateCurrencyRequest,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<CurrencyDto> {
+    return this.geo.updateCurrency(id, body, actor);
+  }
+
+  @Delete('currencies/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteCurrency(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<void> {
+    await this.geo.deleteCurrency(id, actor);
+  }
+
   @Get('countries')
   countries(
     @Query(new ZodValidationPipe(pageQuerySchema.extend(countryListQuerySchema.shape)))
@@ -64,13 +104,36 @@ export class GeoController {
     return this.geo.countries(query);
   }
 
-  @Patch('countries/:id')
-  setCountryActive(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(geoStatusSchema)) body: GeoStatusRequest,
+  /** Every country's code and name, for pickers. */
+  @Get('countries/options')
+  countryOptions(): Promise<CountryOptionDto[]> {
+    return this.geo.countryOptions();
+  }
+
+  @Post('countries')
+  createCountry(
+    @Body(new ZodValidationPipe(countryInputSchema)) body: CountryInput,
     @CurrentUser() actor: AuthUser,
   ): Promise<CountryDto> {
-    return this.geo.setCountryActive(id, body.isActive, actor);
+    return this.geo.createCountry(body, actor);
+  }
+
+  @Patch('countries/:id')
+  updateCountry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateCountrySchema)) body: UpdateCountryRequest,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<CountryDto> {
+    return this.geo.updateCountry(id, body, actor);
+  }
+
+  @Delete('countries/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteCountry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<void> {
+    await this.geo.deleteCountry(id, actor);
   }
 
   @Get('ports')
@@ -81,13 +144,30 @@ export class GeoController {
     return this.geo.ports(query);
   }
 
-  @Patch('ports/:id')
-  setPortActive(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(geoStatusSchema)) body: GeoStatusRequest,
+  @Post('ports')
+  createPort(
+    @Body(new ZodValidationPipe(portInputSchema)) body: PortInput,
     @CurrentUser() actor: AuthUser,
   ): Promise<PortDto> {
-    return this.geo.setPortActive(id, body.isActive, actor);
+    return this.geo.createPort(body, actor);
+  }
+
+  @Patch('ports/:id')
+  updatePort(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updatePortSchema)) body: UpdatePortRequest,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<PortDto> {
+    return this.geo.updatePort(id, body, actor);
+  }
+
+  @Delete('ports/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deletePort(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<void> {
+    await this.geo.deletePort(id, actor);
   }
 
   @Post('geo-imports/:kind')
