@@ -21,28 +21,17 @@ import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { AppException } from '../../common/errors/app.exception';
 import { RawResponse } from '../../common/decorators/raw-response.decorator';
+import { readBody } from '../../common/http/read-body';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe';
 import type { AuthUser, TenantContext } from '../auth/auth.types';
 import { CurrentTenant, CurrentUser, Public } from '../auth/decorators';
 import { FilesService } from './files.service';
 
-/** Reads the raw request body, refusing it as soon as it passes the size limit. */
-function readBody(req: Request): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > MAX_FILE_BYTES + 1) {
-        req.destroy();
-        reject(AppException.badRequest(`Files can be at most ${MAX_FILE_BYTES / 1024 / 1024} MB`));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
-  });
+/** The upload's bytes, refused as soon as they pass the size limit. */
+function readUpload(req: Request): Promise<Buffer> {
+  return readBody(req, MAX_FILE_BYTES + 1, () =>
+    AppException.badRequest(`Files can be at most ${MAX_FILE_BYTES / 1024 / 1024} MB`),
+  );
 }
 
 /**
@@ -70,7 +59,7 @@ export class FilesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<FileDto> {
-    return this.files.upload(t, u, id, await readBody(req));
+    return this.files.upload(t, u, id, await readUpload(req));
   }
 
   @Get(':id/download')

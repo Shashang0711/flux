@@ -57,6 +57,12 @@ export const NAVIGATION: NavGroup[] = [
         platformOnly: true,
       },
       {
+        href: '/platform/countries',
+        label: 'Countries & ports',
+        icon: 'globe',
+        platformOnly: true,
+      },
+      {
         href: '/admin/reference-data',
         label: 'Reference data',
         icon: 'reference',
