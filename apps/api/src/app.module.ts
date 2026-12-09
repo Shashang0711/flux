@@ -19,6 +19,7 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { SamplesModule } from './modules/samples/samples.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { ReferenceDataModule } from './modules/reference-data/reference-data.module';
+import { GeoModule } from './modules/geo/geo.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { VesselsModule } from './modules/vessels/vessels.module';
@@ -59,6 +60,7 @@ export const REQUEST_ID_HEADER = 'x-request-id';
     RolesModule,
     AuditModule,
     ReferenceDataModule,
+    GeoModule,
     CustomFieldsModule,
     ClientsModule,
     VesselsModule,

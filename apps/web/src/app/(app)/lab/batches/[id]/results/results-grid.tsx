@@ -3,7 +3,9 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   formatResultValue,
+  parseCsv,
   sampleColour,
+  toCsv,
   type BatchResultsDto,
   type BatchResultsRequest,
   type TestParameterDto,
@@ -12,7 +14,6 @@ import { FormStatus } from '@/components/field';
 import { FlagBadge, ResultInput, inputValue, parameterHint } from '@/components/results';
 import { SampleStatusBadge } from '@/components/sample-status';
 import { ApiError, apiFetch } from '@/lib/api';
-import { parseCsv, toCsv } from '@/lib/csv';
 import { useMutation } from '@/hooks/use-mutation';
 
 type Row = BatchResultsDto['samples'][number];

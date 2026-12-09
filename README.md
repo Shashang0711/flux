@@ -135,6 +135,7 @@ renders the shell: a sidebar built from `lib/navigation.ts`, showing only what t
 | `/lab/publish`                   | `report.publish`                        | Reports ready to publish; publish from the report page                                                |
 | `/admin/audit`                   | `audit.view`                            | Audit log with filters                                                                                |
 | `/platform/masters`              | Platform admins                         | Masters: master types and their values (add, edit, delete)                                            |
+| `/platform/countries`            | Platform admins                         | Countries & ports: countries, ports and currencies; spreadsheet import                                |
 | `/platform/audit`                | Platform admins                         | Platform-level audit log                                                                              |
 
 Conventions for new screens:
@@ -282,6 +283,38 @@ Reminder/Authentication/Portal/Audit Event Type, Bulk Action Type, ...) is manag
   `reference_items (id, list_key)` so e.g. a vessel can only point at a vessel type.
 - Organisation changes go to its audit log; changes to master types and defaults go to the
   **platform audit log** (Platform → Audit log).
+
+## Countries, currencies and ports
+
+Platform-wide master data (no `tenant_id`): the same for every organisation, readable by all
+(`GRANT SELECT` to `flux_app`), managed by the super admin on **Platform → Countries & ports**.
+Rows are deactivated, never deleted, because records will refer to them.
+
+- **Countries** (`countries`): ISO 3166 alpha-2 code (`AE`), name, phone code (`+971`, `+1-684`,
+  or several joined with `, `) and currency. `XZ` is UN/LOCODE's _installations in international
+  waters_.
+- **Currencies** (`currencies`): ISO 4217 code and name, created by the country import.
+- **Ports** (`ports`): UN/LOCODE (`AEJEA`: the country code plus three characters; unique when
+  present), name, city and country. Names are **not** unique within a country (Argentina has two
+  _San Martin_), so the code is the port's identity.
+- **Initial data** is in `apps/api/prisma/data` (250 countries, 153 currencies, 17,524 ports) and is
+  loaded by `npm run db:seed` **only while the tables are empty**, so later imports and
+  deactivations are never undone. It merges the two source workbooks: codes from the UN/LOCODE port
+  sheet, names and cities from the curated port/city list. The curated list's 77 alternate-name
+  rows (e.g. _Helsinki_ beside _Helsingfors (Helsinki)_, same code) are left out, and obvious
+  typos in the country sheet are fixed (`+290 n` → `+290`; El Salvador's `SVC,USD` → `USD`).
+- **Import** (`POST /platform/geo-imports/:kind`, body = the file's bytes): `.xlsx` (the first
+  visible sheet with the required columns, so one workbook can hold both lists) or CSV (UTF-8 or
+  Windows-1252, comma or semicolon); `.xls` is refused. Headers are matched by name ignoring case,
+  spaces and punctuation; other columns are ignored (`GEO_IMPORT_COLUMNS` in `@flux/shared`).
+  - Countries match by code, ports by code, or (without a code) by country and name, which must
+    then be unique. A code-less port gets its code when a later file has one.
+  - A missing optional column (e.g. City) leaves that field unchanged; a blank cell clears it.
+  - `dryRun=true` (the default) returns the plan: counts of new / changed / unchanged / skipped
+    rows and up to 1,000 row results, errors first. `dryRun=false` saves in one transaction
+    (serialised by an advisory lock) and writes one platform audit entry.
+  - Rows with errors are **skipped**, and the others are imported. Imports never delete or
+    deactivate: the result counts active records the file does not mention.
 
 ## Clients
 
@@ -678,6 +711,11 @@ When adding a feature that changes data:
 | `GET/POST /api/v1/platform/reference-data/:list`                                                          | Platform admin                              | List / add FLUX defaults                                                                                    |
 | `DELETE /api/v1/platform/reference-data/:list/:id`                                                        | Platform admin                              | Delete a FLUX default (refused while in use)                                                                |
 | `PATCH /api/v1/platform/reference-data/:list/:id`                                                         | Platform admin                              | Edit / deactivate a FLUX default                                                                            |
+| `GET /api/v1/platform/countries`                                                                          | Platform admin                              | Countries (`page`, `pageSize`, `q`, `status`)                                                               |
+| `GET /api/v1/platform/ports`                                                                              | Platform admin                              | Ports (`page`, `pageSize`, `q`, `country`, `status`)                                                        |
+| `GET /api/v1/platform/currencies`                                                                         | Platform admin                              | Currencies with their number of countries                                                                   |
+| `PATCH /api/v1/platform/countries/:id`, `PATCH /api/v1/platform/ports/:id`                                | Platform admin                              | Activate / deactivate (`{ isActive }`)                                                                      |
+| `POST /api/v1/platform/geo-imports/:kind`                                                                 | Platform admin                              | Import `countries` or `ports` from .xlsx/CSV bytes (`dryRun=true` default checks only)                      |
 | `GET /api/v1/reference-data`                                                                              | Signed in (tenant)                          | Lists available to the organisation                                                                         |
 | `GET /api/v1/reference-data/:list`                                                                        | Signed in (tenant)                          | Items (`view=usable` default, or `all`)                                                                     |
 | `POST /api/v1/reference-data/:list`                                                                       | `reference-data.manage`                     | Add an own item                                                                                             |
@@ -809,6 +847,9 @@ rows and stored objects. Files in use (reports, attachments, notifications) are 
   dependencies of the Prisma CLI (`effect`, `deepmerge-ts` via `@prisma/config`): they are only
   used by operators' CLI commands (migrate, seed), not by the running API. They clear with the
   Prisma 7 upgrade.
+  `exceljs` (spreadsheet imports) brings advisories in `unzipper` (Zip Slip when extracting to
+  disk), `archiver`/`glob` and `uuid`: the API only calls `workbook.xlsx.load()`, which unzips in
+  memory with JSZip and never uses the streaming reader (`unzipper`) or the writer (`archiver`).
 
 ### Backups and restore
 

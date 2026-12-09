@@ -391,6 +391,65 @@ model ReferenceItemHidden {
   @@map("reference_item_hidden")
 }
 
+// ─── Countries, currencies and ports (M24) ──────────────────────────────────
+// Platform-wide master data (no tenant_id): the same for every organisation, readable by all,
+// written only by the super admin (owner connection), loaded by spreadsheet import. Rows are
+// deactivated, never deleted, because records will refer to them.
+
+/// ISO 4217 currency, created by the country import.
+model Currency {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// "AED". Unique.
+  code      String   @unique
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  countries Country[]
+
+  @@map("currencies")
+}
+
+/// ISO 3166 country (plus pseudo-countries such as XZ, installations in international waters).
+model Country {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// Alpha-2, "AE". Unique.
+  code       String   @unique
+  name       String
+  /// "+971", "+1-684", or several separated by ", ".
+  phoneCode  String?  @map("phone_code")
+  currencyId String?  @map("currency_id") @db.Uuid
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  currency Currency? @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  ports    Port[]
+
+  @@index([name])
+  @@map("countries")
+}
+
+/// A port or other trade location. Names repeat within a country (two "San Martin" in AR), so the
+/// UN/LOCODE is the identity when present; imports match code-less rows by country and name.
+model Port {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// UN/LOCODE, "AEJEA": 5 characters starting with the country code. Unique when present.
+  code      String?  @unique
+  name      String
+  city      String?
+  countryId String   @map("country_id") @db.Uuid
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  country Country @relation(fields: [countryId], references: [id], onDelete: Restrict)
+
+  @@index([countryId, name])
+  @@map("ports")
+}
+
 // ─── Numbering (M5) ─────────────────────────────────────────────────────────
 
 /// Per-tenant counters for human-readable codes (client CL-00001; later vessels, batches,

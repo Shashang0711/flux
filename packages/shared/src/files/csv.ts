@@ -1,7 +1,7 @@
 /**
- * Minimal RFC 4180 CSV for result templates: quoted cells may contain commas, quotes ("") and
- * new lines. The delimiter is detected from the header line (comma, or semicolon as written by
- * Excel in many European locales).
+ * Minimal RFC 4180 CSV (result templates, master data imports): quoted cells may contain commas,
+ * quotes ("") and new lines. The delimiter is detected from the header line (comma, or semicolon as
+ * written by Excel in many European locales).
  */
 export function parseCsv(text: string): string[][] {
   // Excel adds a byte-order mark at the start of UTF-8 files.
