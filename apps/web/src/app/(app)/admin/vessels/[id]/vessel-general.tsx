@@ -39,6 +39,15 @@ export function VesselGeneral({
           { label: 'Year built', value: vessel.yearBuilt },
           { label: 'Gross tonnage', value: number(vessel.grossTonnage) },
           { label: 'Deadweight', value: number(vessel.deadweight, ' t') },
+          { label: 'Flag', value: vessel.flag?.name },
+          {
+            label: 'Port of registry',
+            value:
+              vessel.registryPort &&
+              (vessel.registryPort.code
+                ? `${vessel.registryPort.name} (${vessel.registryPort.code})`
+                : vessel.registryPort.name),
+          },
           ...customFieldDetails(customFields, vessel.customFields),
         ]}
       />

@@ -28,6 +28,10 @@ const REF_SELECT = { select: { id: true, code: true, name: true } } as const;
 const VESSEL_INCLUDE = {
   vesselType: REF_SELECT,
   classificationSociety: REF_SELECT,
+  flagCountry: REF_SELECT,
+  registryPort: {
+    select: { id: true, code: true, name: true, country: { select: { code: true } } },
+  },
   relationships: {
     where: { status: 'ACTIVE' },
     orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
@@ -59,6 +63,23 @@ const REFERENCES = [
   },
 ] as const;
 
+/** "Panama (PAPTY)" for audit entries. */
+function portLabel(port: { code: string | null; name: string } | null): string | null {
+  if (!port) return null;
+  return port.code ? `${port.name} (${port.code})` : port.name;
+}
+
+function throwIssues(issues: FieldIssue[]): void {
+  if (issues.length > 0) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCode.VALIDATION_ERROR,
+      'Request validation failed',
+      issues,
+    );
+  }
+}
+
 function toSummary(v: VesselRow): VesselSummaryDto {
   // A client can be linked twice (e.g. as owner and as manager): list it once.
   const clients = new Map(v.relationships.map((r) => [r.client.id, r.client]));
@@ -68,6 +89,7 @@ function toSummary(v: VesselRow): VesselSummaryDto {
     name: v.name,
     imoNumber: v.imoNumber,
     vesselType: v.vesselType as VesselReferenceDto | null,
+    flag: v.flagCountry,
     clients: [...clients.values()],
     status: v.status,
     createdAt: v.createdAt.toISOString(),
@@ -84,6 +106,12 @@ function toVesselDto(v: VesselRow): VesselDto {
     yearBuilt: v.yearBuilt,
     grossTonnage: v.grossTonnage,
     deadweight: v.deadweight,
+    registryPort: v.registryPort && {
+      id: v.registryPort.id,
+      code: v.registryPort.code,
+      name: v.registryPort.name,
+      countryCode: v.registryPort.country.code,
+    },
     customFields: (v.customFields as CustomFieldValues) ?? {},
   };
 }
@@ -108,6 +136,7 @@ export class VesselsService {
     const where: Prisma.VesselWhereInput = {
       ...(query.status ? { status: query.status } : {}),
       ...(query.vesselTypeId ? { vesselTypeId: query.vesselTypeId } : {}),
+      ...(query.flagCountryId ? { flagCountryId: query.flagCountryId } : {}),
       ...(query.assignment
         ? {
             relationships:
@@ -156,6 +185,10 @@ export class VesselsService {
       if (relationship) assertClientsModule(actor);
       // Validate everything before taking a number, so failed creates never touch the sequence.
       await this.assertReferencesUsable(tx, fields);
+      await this.assertFlagAndPort(tx, fields, {
+        flagCountryId: fields.flagCountryId ?? null,
+        registryPortId: fields.registryPortId ?? null,
+      });
       if (fields.imoNumber) await this.assertImoAvailable(tx, fields.imoNumber);
       const custom = await this.customFields.resolveValues(tx, 'vessel', customInput, 'create');
       const code = formatVesselCode(await nextSequence(tx, ctx.tenantId, 'vessel'));
@@ -210,6 +243,23 @@ export class VesselsService {
             ? fields.classificationSocietyId
             : undefined,
       });
+      const flagChanged =
+        fields.flagCountryId !== undefined && fields.flagCountryId !== before.flagCountryId;
+      const portChanged =
+        fields.registryPortId !== undefined && fields.registryPortId !== before.registryPortId;
+      if (flagChanged || portChanged) {
+        await this.assertFlagAndPort(
+          tx,
+          {
+            flagCountryId: flagChanged ? fields.flagCountryId : undefined,
+            registryPortId: portChanged ? fields.registryPortId : undefined,
+          },
+          {
+            flagCountryId: flagChanged ? (fields.flagCountryId ?? null) : before.flagCountryId,
+            registryPortId: portChanged ? (fields.registryPortId ?? null) : before.registryPortId,
+          },
+        );
+      }
       if (fields.imoNumber && fields.imoNumber !== before.imoNumber) {
         await this.assertImoAvailable(tx, fields.imoNumber, id);
       }
@@ -281,14 +331,43 @@ export class VesselsService {
       });
       if (!item) issues.push({ path: ref.field, message: `Choose an available ${ref.label}` });
     }
-    if (issues.length > 0) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.VALIDATION_ERROR,
-        'Request validation failed',
-        issues,
-      );
+    throwIssues(issues);
+  }
+
+  /**
+   * Flag and port of registry. A newly chosen country or port must be active (a vessel keeps one
+   * that was deactivated later), and the port must be in the flag country.
+   */
+  private async assertFlagAndPort(
+    tx: TenantTx,
+    chosen: { flagCountryId?: string | null; registryPortId?: string | null },
+    result: { flagCountryId: string | null; registryPortId: string | null },
+  ): Promise<void> {
+    const issues: FieldIssue[] = [];
+    if (chosen.flagCountryId) {
+      const country = await tx.country.findFirst({
+        where: { id: chosen.flagCountryId, isActive: true },
+        select: { id: true },
+      });
+      if (!country) issues.push({ path: 'flagCountryId', message: 'Choose an available flag' });
     }
+    if (result.registryPortId) {
+      const port = await tx.port.findUnique({
+        where: { id: result.registryPortId },
+        select: { countryId: true, isActive: true },
+      });
+      if (!port || (chosen.registryPortId && !port.isActive)) {
+        issues.push({ path: 'registryPortId', message: 'Choose an available port of registry' });
+      } else if (!result.flagCountryId) {
+        issues.push({ path: 'registryPortId', message: 'Choose the flag first' });
+      } else if (port.countryId !== result.flagCountryId) {
+        issues.push({
+          path: 'registryPortId',
+          message: 'The port of registry must be in the flag country',
+        });
+      }
+    }
+    throwIssues(issues);
   }
 
   /** Duplicate IMO: point the user at the existing vessel instead of creating a copy. */
@@ -335,6 +414,12 @@ export class VesselsService {
       const to = after[ref.relation]?.name ?? null;
       if (from !== to) changes[ref.relation] = { from, to };
     }
+    const flagFrom = before?.flagCountry?.name ?? null;
+    const flagTo = after.flagCountry?.name ?? null;
+    if (flagFrom !== flagTo) changes.flag = { from: flagFrom, to: flagTo };
+    const portFrom = portLabel(before?.registryPort ?? null);
+    const portTo = portLabel(after.registryPort);
+    if (portFrom !== portTo) changes.registryPort = { from: portFrom, to: portTo };
     return changes;
   }
 

@@ -149,6 +149,16 @@ const search = z.string().trim().max(100).optional();
 export const countryListQuerySchema = z.object({ q: search, status: statusFilter });
 export type CountryListQuery = z.infer<typeof countryListQuerySchema>;
 
+/**
+ * Ports for pickers in organisation forms (e.g. a vessel's port of registry): active ports only,
+ * of one country when given.
+ */
+export const portOptionsQuerySchema = z.object({
+  q: search,
+  countryId: z.uuid().optional(),
+});
+export type PortOptionsQuery = z.infer<typeof portOptionsQuerySchema>;
+
 export const portListQuerySchema = z.object({
   q: search,
   status: statusFilter,
@@ -230,6 +240,7 @@ export type UpdatePortRequest = z.output<typeof updatePortSchema>;
 
 /** A country for pickers (GET /platform/countries/options). */
 export interface CountryOptionDto {
+  id: string;
   code: string;
   name: string;
   isActive: boolean;

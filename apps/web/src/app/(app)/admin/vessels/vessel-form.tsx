@@ -2,8 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { FormEvent } from 'react';
-import type { CustomFieldDefinitionDto, ReferenceItemDto, VesselDto } from '@flux/shared';
+import { useState, type FormEvent } from 'react';
+import type {
+  CountryOptionDto,
+  CustomFieldDefinitionDto,
+  PortDto,
+  ReferenceItemDto,
+  VesselDto,
+} from '@flux/shared';
 import { AddCustomField } from '@/components/add-custom-field';
 import {
   ClientLinkFields,
@@ -12,12 +18,15 @@ import {
 } from '@/components/client-link-fields';
 import { CustomFieldInputs, customFieldPayload } from '@/components/custom-field-inputs';
 import { Field, FormStatus } from '@/components/field';
+import { SearchPicker } from '@/components/search-picker';
 import { useMutation } from '@/hooks/use-mutation';
 import { apiFetch } from '@/lib/api';
 
 export interface VesselFormOptions {
   vesselTypes: ReferenceItemDto[];
   classificationSocieties: ReferenceItemDto[];
+  /** Active countries, for the flag. */
+  countries: CountryOptionDto[];
   customFields: CustomFieldDefinitionDto[];
   /** Offer "Add field" (custom-fields.create). */
   canAddFields: boolean;
@@ -25,9 +34,9 @@ export interface VesselFormOptions {
 
 /** Choices for a reference dropdown; keeps a vessel's current value even if it is now hidden. */
 function choices(
-  items: ReferenceItemDto[],
+  items: readonly { id: string; name: string }[],
   current: { id: string; name: string } | null | undefined,
-) {
+): readonly { id: string; name: string }[] {
   return current && !items.some((i) => i.id === current.id)
     ? [{ id: current.id, name: current.name }, ...items]
     : items;
@@ -47,6 +56,7 @@ export function VesselForm({
   linkOptions?: ClientLinkOptions | null;
 }) {
   const router = useRouter();
+  const [flagId, setFlagId] = useState(vessel?.flag?.id ?? '');
   const { pending, error, fields, errorBody, success, run } = useMutation();
   const existing = (
     errorBody?.details as
@@ -67,6 +77,8 @@ export function VesselForm({
       yearBuilt: v('yearBuilt'),
       grossTonnage: v('grossTonnage'),
       deadweight: v('deadweight'),
+      flagCountryId: v('flagCountryId'),
+      registryPortId: v('registryPortId'),
       ...(options.customFields.length > 0
         ? { customFields: customFieldPayload(data, options.customFields) }
         : {}),
@@ -167,6 +179,54 @@ export function VesselForm({
       <div className="grid-2">
         {text('deadweight', 'Deadweight (t)', undefined, 'number')}
         <span />
+      </div>
+      <div className="grid-2">
+        <Field label="Flag" htmlFor="flagCountryId" error={fields.flagCountryId}>
+          <select
+            className="select"
+            id="flagCountryId"
+            name="flagCountryId"
+            value={flagId}
+            onChange={(e) => setFlagId(e.target.value)}
+            disabled={disabled}
+          >
+            <option value="">—</option>
+            {choices(options.countries, vessel?.flag).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Port of registry"
+          htmlFor="registryPortId"
+          hint={flagId ? 'Ports in the flag country' : 'Choose the flag first'}
+          error={fields.registryPortId}
+        >
+          <SearchPicker<PortDto | NonNullable<VesselDto['registryPort']>>
+            // A new flag starts a new choice: ports are listed per country.
+            key={flagId}
+            id="registryPortId"
+            name="registryPortId"
+            placeholder={flagId ? 'Search ports by name, city or code' : '—'}
+            disabled={disabled || !flagId}
+            invalid={Boolean(fields.registryPortId)}
+            initial={flagId === vessel?.flag?.id ? vessel.registryPort : null}
+            path="/geo/ports"
+            filters={`countryId=${flagId}`}
+            labelOf={(p) => (p.code ? `${p.name} (${p.code})` : p.name)}
+            primary={(p) => p.name}
+            secondary={(p) =>
+              [p.code, 'city' in p ? p.city : null].filter(Boolean).join(' · ') || '—'
+            }
+            listLabel="Ports"
+            loadingText="Loading ports…"
+            emptyText={(searched) =>
+              searched ? 'No active port matches this search.' : 'No active ports in this country.'
+            }
+          />
+        </Field>
       </div>
       <CustomFieldInputs
         definitions={options.customFields}

@@ -134,6 +134,7 @@ export default async function VesselsPage({
             },
             { header: 'IMO', cell: (v) => v.imoNumber ?? <span className="muted">—</span> },
             { header: 'Type', cell: (v) => v.vesselType?.name ?? <span className="muted">—</span> },
+            { header: 'Flag', cell: (v) => v.flag?.name ?? <span className="muted">—</span> },
             ...(usesClients
               ? [
                   {

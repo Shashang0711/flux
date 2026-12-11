@@ -32,6 +32,16 @@ export interface VesselReferenceDto {
   name: string;
 }
 
+/** A vessel's port of registry. */
+export interface VesselPortDto {
+  id: string;
+  /** UN/LOCODE; null for ports without one. */
+  code: string | null;
+  name: string;
+  /** Country code, e.g. "PA". */
+  countryCode: string;
+}
+
 export interface VesselSummaryDto {
   id: string;
   /** Generated, e.g. VS-00001. */
@@ -39,6 +49,8 @@ export interface VesselSummaryDto {
   name: string;
   imoNumber: string | null;
   vesselType: VesselReferenceDto | null;
+  /** Flag state; `code` is the country code, e.g. "PA". */
+  flag: VesselReferenceDto | null;
   /** Clients with an active relationship, the primary one first; empty = not assigned. */
   clients: VesselReferenceDto[];
   status: VesselStatus;
@@ -53,6 +65,7 @@ export interface VesselDto extends VesselSummaryDto {
   yearBuilt: number | null;
   grossTonnage: number | null;
   deadweight: number | null;
+  registryPort: VesselPortDto | null;
   customFields: CustomFieldValues;
 }
 
@@ -118,6 +131,10 @@ const vesselFields = {
   yearBuilt: optionalInt(1850, new Date().getUTCFullYear() + 3, 'Year built'),
   grossTonnage: optionalInt(0, 1_000_000, 'Gross tonnage'),
   deadweight: optionalInt(0, 1_000_000, 'Deadweight'),
+  /** Country id (platform countries). */
+  flagCountryId: optionalUuid,
+  /** Port id; must be in the flag country. */
+  registryPortId: optionalUuid,
 };
 
 export const createVesselSchema = z.object({
@@ -142,6 +159,8 @@ export const vesselListFilterSchema = z.object({
   q: z.string().trim().max(200).optional(),
   status: z.enum([VesselStatus.ACTIVE, VesselStatus.INACTIVE]).optional(),
   vesselTypeId: z.uuid().optional(),
+  /** Flag country id. */
+  flagCountryId: z.uuid().optional(),
   /** Whether the vessel has an active relationship with any client. */
   assignment: z.enum(['assigned', 'unassigned']).optional(),
 });

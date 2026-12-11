@@ -348,6 +348,12 @@ design pack. The vessel is independent of clients: client relationships and flee
   composite FKs `(id, list_key)` with the list key pinned by a CHECK, plus a `SECURITY DEFINER`
   trigger that rejects another tenant's items. New choices must be active and not hidden; a
   vessel keeps a value that is hidden later.
+- **Flag** (`flag_country_id` → `countries`) and **port of registry** (`registry_port_id` →
+  `ports`) come from the platform's countries and ports. The form lists active countries; the port
+  is a searchable picker of the flag country's active ports (`GET /geo/ports?countryId=`), and is
+  cleared when the flag changes. The API checks that the port is in the flag country, so a port
+  needs a flag. A vessel keeps a country or port that is deactivated later, and one in use cannot
+  be deleted (409).
 - Custom fields (entity `vessel`), deactivation instead of deletion, and a full audit trail.
 
 ## Vessel–client relationships and fleets
@@ -719,6 +725,8 @@ When adding a feature that changes data:
 | `GET /api/v1/platform/ports`                                                                              | Platform admin                              | Ports (`page`, `pageSize`, `q`, `country`, `status`)                                                        |
 | `GET /api/v1/platform/currencies`                                                                         | Platform admin                              | Currencies with their number of countries                                                                   |
 | `GET /api/v1/platform/countries/options`                                                                  | Platform admin                              | Every country's code, name and status, for pickers                                                          |
+| `GET /api/v1/geo/countries`                                                                               | Any signed-in user                          | Active countries (id, code, name), for organisation forms (vessel flag)                                     |
+| `GET /api/v1/geo/ports`                                                                                   | Any signed-in user                          | Active ports of active countries (`page`, `pageSize`, `q`, `countryId`), for pickers                        |
 | `POST /api/v1/platform/countries`, `/ports`, `/currencies`                                                | Platform admin                              | Add a country, port or currency                                                                             |
 | `PATCH /api/v1/platform/countries/:id`, `/ports/:id`, `/currencies/:id`                                   | Platform admin                              | Edit any of its fields; `{ isActive }` alone activates or deactivates                                       |
 | `DELETE /api/v1/platform/countries/:id`, `/ports/:id`, `/currencies/:id`                                  | Platform admin                              | Delete; 409 while in use (a country with ports, a currency with countries)                                  |
@@ -740,7 +748,7 @@ When adding a feature that changes data:
 | `GET /api/v1/clients/:id/billing-parties`                                                                 | `client.view`                               | Billing Party Grid                                                                                          |
 | `POST /api/v1/clients/:id/billing-parties`                                                                | `client.manage`                             | Billing Party Add                                                                                           |
 | `PATCH /api/v1/clients/:id/billing-parties/:partyId`                                                      | `client.manage`                             | Edit, default, (de)activate                                                                                 |
-| `GET /api/v1/vessels`                                                                                     | `vessel.view`                               | List (`q`: name, previous name, IMO, code; `status`; `vesselTypeId`; `assignment`)                          |
+| `GET /api/v1/vessels`                                                                                     | `vessel.view`                               | List (`q`: name, previous name, IMO, code; `status`; `vesselTypeId`; `flagCountryId`; `assignment`)         |
 | `POST /api/v1/vessels`                                                                                    | `vessel.manage`                             | Create (code generated; IMO checked; `customFields`)                                                        |
 | `GET /api/v1/vessels/:id`                                                                                 | `vessel.view`                               | Read with type and class society                                                                            |
 | `PATCH /api/v1/vessels/:id`                                                                               | `vessel.manage`                             | Update, (de)activate                                                                                        |

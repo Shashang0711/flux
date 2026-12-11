@@ -424,8 +424,10 @@ model Country {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  currency Currency? @relation(fields: [currencyId], references: [id], onDelete: Restrict)
-  ports    Port[]
+  currency    Currency? @relation(fields: [currencyId], references: [id], onDelete: Restrict)
+  ports       Port[]
+  /// Vessels flying this country's flag (M25).
+  flagVessels Vessel[]  @relation("VesselFlag")
 
   @@index([name])
   @@map("countries")
@@ -444,7 +446,9 @@ model Port {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  country Country @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  country           Country  @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  /// Vessels registered at this port (M25).
+  registeredVessels Vessel[] @relation("VesselRegistryPort")
 
   @@index([countryId, name])
   @@map("ports")
@@ -675,6 +679,10 @@ model Vessel {
   yearBuilt                 Int?         @map("year_built")
   grossTonnage              Int?         @map("gross_tonnage")
   deadweight                Int?
+  /// Flag state (M25): a platform-wide country.
+  flagCountryId             String?      @map("flag_country_id") @db.Uuid
+  /// Port of registry (M25): a port in the flag country.
+  registryPortId            String?      @map("registry_port_id") @db.Uuid
   customFields              Json         @default("{}") @map("custom_fields")
   status                    VesselStatus @default(ACTIVE)
   createdAt                 DateTime     @default(now()) @map("created_at")
@@ -683,6 +691,8 @@ model Vessel {
   tenant                Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   vesselType            ReferenceItem? @relation("VesselType", fields: [vesselTypeId, vesselTypeList], references: [id, listKey], onDelete: Restrict)
   classificationSociety ReferenceItem? @relation("VesselClass", fields: [classificationSocietyId, classificationSocietyList], references: [id, listKey], onDelete: Restrict)
+  flagCountry           Country?       @relation("VesselFlag", fields: [flagCountryId], references: [id], onDelete: Restrict)
+  registryPort          Port?          @relation("VesselRegistryPort", fields: [registryPortId], references: [id], onDelete: Restrict)
 
   relationships VesselClientRelationship[]
 
@@ -694,6 +704,8 @@ model Vessel {
   @@unique([tenantId, imoNumber])
   @@unique([id, tenantId])
   @@index([tenantId, name])
+  @@index([flagCountryId])
+  @@index([registryPortId])
   @@map("vessels")
 }
 

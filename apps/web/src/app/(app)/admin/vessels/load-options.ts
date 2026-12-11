@@ -1,19 +1,26 @@
 import 'server-only';
-import type { CustomFieldDefinitionDto, ReferenceItemDto, SessionInfo } from '@flux/shared';
+import type {
+  CountryOptionDto,
+  CustomFieldDefinitionDto,
+  ReferenceItemDto,
+  SessionInfo,
+} from '@flux/shared';
 import { loadOrNotFound } from '@/lib/server-api';
 import type { ClientLinkOptions } from '@/components/client-link-fields';
 import type { VesselFormOptions } from './vessel-form';
 
 /** Dropdown choices (usable reference items) and custom fields for the vessel forms. */
 export async function loadVesselFormOptions(session: SessionInfo): Promise<VesselFormOptions> {
-  const [types, classes, customFields] = await Promise.all([
+  const [types, classes, countries, customFields] = await Promise.all([
     loadOrNotFound<ReferenceItemDto[]>('/reference-data/vessel-type'),
     loadOrNotFound<ReferenceItemDto[]>('/reference-data/classification-society'),
+    loadOrNotFound<CountryOptionDto[]>('/geo/countries'),
     loadOrNotFound<CustomFieldDefinitionDto[]>('/custom-fields?entity=vessel'),
   ]);
   return {
     vesselTypes: types.data,
     classificationSocieties: classes.data,
+    countries: countries.data,
     customFields: customFields.data,
     canAddFields: session.access.permissions.includes('custom-fields.create'),
   };

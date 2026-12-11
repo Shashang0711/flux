@@ -16,6 +16,7 @@ import type {
   PortDto,
   PortInput,
   PortListQuery,
+  PortOptionsQuery,
   UpdateCountryRequest,
   UpdateCurrencyRequest,
   UpdatePortRequest,
@@ -250,9 +251,44 @@ export class GeoService {
   /** Every country, for pickers (e.g. the port form). */
   countryOptions(): Promise<CountryOptionDto[]> {
     return this.prisma.country.findMany({
-      select: { code: true, name: true, isActive: true },
+      select: { id: true, code: true, name: true, isActive: true },
       orderBy: [{ name: 'asc' }, { code: 'asc' }],
     });
+  }
+
+  /** Active countries, for organisation forms (e.g. a vessel's flag). */
+  activeCountryOptions(): Promise<CountryOptionDto[]> {
+    return this.prisma.country.findMany({
+      where: { isActive: true },
+      select: { id: true, code: true, name: true, isActive: true },
+      orderBy: [{ name: 'asc' }, { code: 'asc' }],
+    });
+  }
+
+  /** Active ports of active countries, searched and paged, for organisation forms. */
+  async portOptions(query: PageQuery & PortOptionsQuery): Promise<Paginated<PortDto>> {
+    const q = query.q;
+    const where: Prisma.PortWhereInput = {
+      isActive: true,
+      country: { isActive: true, ...(query.countryId && { id: query.countryId }) },
+      ...(q && {
+        OR: [
+          { code: { equals: q.replace(/\s+/g, ''), mode: 'insensitive' } },
+          { name: { contains: q, mode: 'insensitive' } },
+          { city: { contains: q, mode: 'insensitive' } },
+        ],
+      }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.port.findMany({
+        where,
+        orderBy: [{ name: 'asc' }, { code: 'asc' }, { id: 'asc' }],
+        include: { country: { select: { id: true, code: true, name: true } } },
+        ...toSkipTake(query),
+      }),
+      this.prisma.port.count({ where }),
+    ]);
+    return new Paginated(rows.map(toPortDto), total, query);
   }
 
   // ─── Currencies ──────────────────────────────────────────────────────────
